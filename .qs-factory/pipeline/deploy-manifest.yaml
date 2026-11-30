@@ -69,23 +69,36 @@ env_vars:
   - name: S3_BUCKET
     source: helm_values
     secret: false
+  - name: S3_ENDPOINT
+    source: helm_values
+    secret: false
+  - name: POSTGRES_HOST
+    source: helm_values
+    secret: false
   - name: JOB_NAMESPACE
     source: helm_values
     secret: false
   - name: JOB_IMAGE
     source: helm_values
     secret: false
-  - name: DATABASE_URL
-    source: kubernetes_secret
+  # Credentials: read at runtime from the subchart-owned Secrets via secretKeyRef.
+  - name: POSTGRES_USER
+    source: kubernetes_secret   # pgvector Secret
     secret: true
-  - name: S3_ENDPOINT
-    source: kubernetes_secret
+  - name: POSTGRES_PASSWORD
+    source: kubernetes_secret   # pgvector Secret
+    secret: true
+  - name: POSTGRES_PORT
+    source: kubernetes_secret   # pgvector Secret
+    secret: true
+  - name: POSTGRES_DB
+    source: kubernetes_secret   # pgvector Secret
     secret: true
   - name: S3_ACCESS_KEY
-    source: kubernetes_secret
+    source: kubernetes_secret   # minio Secret
     secret: true
   - name: S3_SECRET_KEY
-    source: kubernetes_secret
+    source: kubernetes_secret   # minio Secret
     secret: true
 
 # Notes for the live deploy (rh-qs-debug-and-deploy / rh-qs-verify-deploy):
