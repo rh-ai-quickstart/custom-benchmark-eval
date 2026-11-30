@@ -8,8 +8,8 @@ NAMESPACE    ?= custom-benchmark-eval
 .PHONY: setup dev lint test test-integration test-e2e deploy undeploy verify-deploy
 
 setup:                      ## Install JS and Python dependencies
-	pnpm install --frozen-lockfile
-	uv sync
+	pnpm install
+	uv sync --all-packages
 
 dev:                        ## Run the local stack (podman-compose)
 	podman-compose -f compose.yml up --build

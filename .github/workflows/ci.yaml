@@ -37,7 +37,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Sync dependencies
-        run: uv sync   # TODO(rh-qs-implement): switch to `uv sync --frozen` once uv.lock is committed
+        run: uv sync --all-packages   # TODO(rh-qs-implement): add --frozen once uv.lock is committed
       - name: Ruff check
         run: uvx ruff check .
       - name: Ruff format (check)
@@ -50,8 +50,7 @@ jobs:
         uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.1.7
       - name: Setup pnpm
         uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4.0.0
-        with:
-          version: 9
+        # version comes from "packageManager" in package.json (pnpm@9.x)
       - name: Setup Node
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
@@ -73,14 +72,13 @@ jobs:
         with:
           python-version: "3.12"
       - name: Sync dependencies
-        run: uv sync   # TODO(rh-qs-implement): switch to `uv sync --frozen` once uv.lock is committed
+        run: uv sync --all-packages   # TODO(rh-qs-implement): add --frozen once uv.lock is committed
       - name: mypy (packages/api)
         run: uv run mypy packages/api
       # --- TypeScript type check (packages/ui) ---
       - name: Setup pnpm
         uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4.0.0
-        with:
-          version: 9
+        # version comes from "packageManager" in package.json (pnpm@9.x)
       - name: Setup Node
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
@@ -101,7 +99,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Sync dependencies
-        run: uv sync   # TODO(rh-qs-implement): switch to `uv sync --frozen` once uv.lock is committed
+        run: uv sync --all-packages   # TODO(rh-qs-implement): add --frozen once uv.lock is committed
       - name: Run API unit tests
         run: uv run pytest packages/api
 
@@ -112,8 +110,7 @@ jobs:
         uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.1.7
       - name: Setup pnpm
         uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4.0.0
-        with:
-          version: 9
+        # version comes from "packageManager" in package.json (pnpm@9.x)
       - name: Setup Node
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:

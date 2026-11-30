@@ -6,13 +6,13 @@ eval Job that writes results.
 """
 
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 
-class RunStatus(str, Enum):
+class RunStatus(StrEnum):
     """Lifecycle states for an eval run."""
 
     PENDING = "pending"
