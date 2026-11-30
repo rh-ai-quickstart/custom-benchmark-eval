@@ -17,25 +17,20 @@ app:
     enabled: true
     host: ""   # auto-generated when empty
 
-  # Non-secret configuration wired into the api as env.
+  # Non-secret configuration wired into the api as env (ConfigMap).
+  # DB and object-storage CREDENTIALS are NOT here — the api reads them at runtime
+  # from the pgvector/minio Secrets via secretKeyRef (see templates/api.yaml), so
+  # no passwords are committed to this repo.
   config:
     # llm-service serves the model under test; predictor service for the enabled model.
     modelEndpoint: "http://granite-3-1-8b-instruct-predictor:8080/v1"
     modelName: "ibm-granite/granite-3.1-8b-instruct"
     autoCreateTables: "true"
+    s3Endpoint: "http://minio:9000"
     s3Bucket: "custom-benchmark-eval"
+    postgresHost: "pgvector"
     # JOB_IMAGE used for on-cluster eval Jobs; defaults to the api image.
     jobImage: ""
-
-  # Connection credentials wired into the api as a Secret. These reference the
-  # in-cluster subchart services and use the subchart demo credentials — override
-  # at deploy time with a values overlay or real OpenShift Secret. No real/private
-  # secrets are committed here.
-  secrets:
-    databaseUrl: "postgresql://postgres:rag_password@pgvector:5432/benchmarks"
-    s3Endpoint: "http://minio:9000"
-    s3AccessKey: "minio_rag_user"
-    s3SecretKey: "minio_rag_password"
 
 # ─── Model serving (ai-architecture-charts/llm-service via KServe/vLLM) ──
 llm-service:
@@ -69,22 +64,21 @@ llm-service:
         - "bfloat16"
 
 # ─── Leaderboard database (ai-architecture-charts/pgvector — Postgres only) ──
+# The subchart creates and owns the `pgvector` Secret (user/password/dbname/
+# port). Credentials are NOT set here — the subchart's defaults apply unless you
+# supply your own via a deploy overlay (`-f prod-values.yaml`) or a pre-created
+# Secret. The api consumes these keys via secretKeyRef. Only the non-secret
+# dbname is set so the app and DB agree on the database name.
 pgvector:
   enabled: true
   secret:
     create: true
-    user: postgres
-    password: rag_password   # demo default; override at deploy
     dbname: benchmarks
-    host: pgvector
-    port: "5432"
 
 # ─── Object storage for raw eval outputs (ai-architecture-charts/minio) ──
+# The subchart creates and owns the `minio` Secret (user/password). Credentials
+# are NOT set here — override at deploy via overlay or a pre-created Secret.
 minio:
   enabled: true
   secret:
     create: true
-    user: minio_rag_user
-    password: minio_rag_password   # demo default; override at deploy
-    host: minio
-    port: "9000"

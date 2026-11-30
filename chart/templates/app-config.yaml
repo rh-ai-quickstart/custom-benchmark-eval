@@ -8,6 +8,8 @@ data:
   MODEL_ENDPOINT: {{ .Values.app.config.modelEndpoint | quote }}
   MODEL_NAME: {{ .Values.app.config.modelName | quote }}
   AUTO_CREATE_TABLES: {{ .Values.app.config.autoCreateTables | quote }}
+  S3_ENDPOINT: {{ .Values.app.config.s3Endpoint | quote }}
   S3_BUCKET: {{ .Values.app.config.s3Bucket | quote }}
+  POSTGRES_HOST: {{ .Values.app.config.postgresHost | quote }}
   JOB_NAMESPACE: {{ .Release.Namespace | quote }}
   JOB_IMAGE: {{ .Values.app.config.jobImage | default .Values.app.api.image | quote }}
