@@ -87,7 +87,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile   # TODO(rh-qs-implement): switch to --frozen-lockfile once pnpm-lock.yaml is committed
       - name: tsc (packages/ui)
-        run: pnpm -C packages/ui exec tsc -b --noEmit
+        run: pnpm -C packages/ui exec tsc --noEmit
 
   unit-tests-api:
     runs-on: ubuntu-latest
