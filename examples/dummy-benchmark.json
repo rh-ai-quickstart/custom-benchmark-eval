@@ -1,0 +1,13 @@
+{
+  "name": "example-qa",
+  "description": "A tiny dummy benchmark you can clone and adapt. All data here is synthetic — replace the cases with your own.",
+  "definition": {
+    "cases": [
+      { "prompt": "What is 2+2? Answer with just the number.", "expected": "4" },
+      { "prompt": "What is the capital of France?", "expected": "Paris" },
+      { "prompt": "Spell the word 'cat' in uppercase.", "expected": "CAT" }
+    ],
+    "scoring": "contains",
+    "cost_per_1k_tokens": 0.0
+  }
+}

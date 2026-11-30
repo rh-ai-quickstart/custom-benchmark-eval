@@ -11,9 +11,14 @@ dependencies = [
     "pydantic-settings>=2",
     "httpx",
     "kubernetes",
-    "sqlalchemy>=2",
+    "sqlalchemy[asyncio]>=2",
     "asyncpg",
+    "boto3",
+    "custom-benchmark-eval-db",
 ]
+
+[tool.uv.sources]
+custom-benchmark-eval-db = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -32,4 +37,5 @@ packages = ["src/custom_benchmark_eval_api"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
