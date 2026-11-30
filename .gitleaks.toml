@@ -1,0 +1,24 @@
+# gitleaks configuration + allowlist for custom-benchmark-eval.
+# Extends the default gitleaks ruleset; add project-specific allowlist entries below.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Project allowlist — dummy/local-only, non-secret values"
+paths = [
+  '''\.env\.example$''',
+  '''(^|/)compose\.ya?ml$''',
+  '''(^|/)README\.md$''',
+]
+regexes = [
+  # Local-dev dummy MinIO credentials used only in compose/.env.example
+  '''minioadmin''',
+  # Local-dev dummy Postgres credentials
+  '''postgresql://postgres:postgres@''',
+  # Template placeholders in chart/templates/test-model-access.yaml — NOT real
+  # secrets: a commented usage example and a Helm value reference (matched
+  # against the captured secret value). The file is slated for a Secret-based
+  # rewrite in rh-qs-deploy / rh-qs-secure.
+  '''YOUR_API_KEY''',
+  '''\{\{ \.Values\.model\.api_key \}\}''',
+]

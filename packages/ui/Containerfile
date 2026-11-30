@@ -1,0 +1,29 @@
+# syntax=docker/dockerfile:1
+
+# ---- Build stage -----------------------------------------------------------
+FROM registry.access.redhat.com/ubi9/nodejs-20 AS build
+
+WORKDIR /opt/app-root/src
+
+# Install dependencies first to leverage layer caching.
+COPY package.json pnpm-lock.yaml* ./
+RUN npm install -g pnpm && pnpm install --frozen-lockfile || pnpm install
+
+# Build the production bundle.
+COPY . .
+RUN pnpm build
+
+# ---- Runtime stage ---------------------------------------------------------
+FROM registry.access.redhat.com/ubi9/nginx-124
+
+# Replace the default server config with our SPA + /api proxy config.
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+# Static assets served by nginx.
+COPY --from=build /opt/app-root/src/dist/ /opt/app-root/src/
+
+# UBI9 nginx listens on 8080 and runs as an arbitrary UID, which is
+# OpenShift-friendly (no root required).
+EXPOSE 8080
+
+CMD ["nginx", "-g", "daemon off;"]

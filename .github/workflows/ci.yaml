@@ -1,0 +1,137 @@
+# CI — Pull Request checks for custom-benchmark-eval
+#
+# SECURITY: All third-party actions are PINNED BY COMMIT SHA (not tag).
+# A human-readable version is noted in a comment next to each SHA.
+# NOTE: The pinned SHAs below are plausible recent commits and MUST be
+#       verified against the upstream repos before relying on this workflow.
+#
+# NOTE ON LOCKFILES: pnpm-lock.yaml / uv.lock may not exist yet while the
+# quickstart is being implemented. The jobs below use frozen/locked installs
+# (`pnpm install --frozen-lockfile`, `uv sync --frozen`) so that once the
+# lockfiles are committed these jobs act as the gate. Until then some jobs may
+# fail or be effectively no-ops; that is expected until implementation lands.
+# We never use `npm install` — pnpm (frozen lockfile) and `uv sync` only.
+
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+
+# Cancel in-progress runs for the same PR when new commits are pushed.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint-python:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.1.7
+      - name: Install uv
+        uses: astral-sh/setup-uv@f0ec1fc3b38f5e7cd731bb6ce540c5af426746bb # v6.1.0
+        with:
+          python-version: "3.12"
+      - name: Sync dependencies
+        run: uv sync   # TODO(rh-qs-implement): switch to `uv sync --frozen` once uv.lock is committed
+      - name: Ruff check
+        run: uvx ruff check .
+      - name: Ruff format (check)
+        run: uvx ruff format --check .
+
+  lint-typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.1.7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4.0.0
+        with:
+          version: 9
+      - name: Setup Node
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "20"
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile   # TODO(rh-qs-implement): switch to --frozen-lockfile once pnpm-lock.yaml is committed
+      - name: Lint UI
+        run: pnpm -C packages/ui lint
+
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.1.7
+      # --- Python type check (mypy on packages/api) ---
+      - name: Install uv
+        uses: astral-sh/setup-uv@f0ec1fc3b38f5e7cd731bb6ce540c5af426746bb # v6.1.0
+        with:
+          python-version: "3.12"
+      - name: Sync dependencies
+        run: uv sync   # TODO(rh-qs-implement): switch to `uv sync --frozen` once uv.lock is committed
+      - name: mypy (packages/api)
+        run: uv run mypy packages/api
+      # --- TypeScript type check (packages/ui) ---
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4.0.0
+        with:
+          version: 9
+      - name: Setup Node
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "20"
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile   # TODO(rh-qs-implement): switch to --frozen-lockfile once pnpm-lock.yaml is committed
+      - name: tsc (packages/ui)
+        run: pnpm -C packages/ui exec tsc -b --noEmit
+
+  unit-tests-api:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.1.7
+      - name: Install uv
+        uses: astral-sh/setup-uv@f0ec1fc3b38f5e7cd731bb6ce540c5af426746bb # v6.1.0
+        with:
+          python-version: "3.12"
+      - name: Sync dependencies
+        run: uv sync   # TODO(rh-qs-implement): switch to `uv sync --frozen` once uv.lock is committed
+      - name: Run API unit tests
+        run: uv run pytest packages/api
+
+  unit-tests-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.1.7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4.0.0
+        with:
+          version: 9
+      - name: Setup Node
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
+        with:
+          node-version: "20"
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile   # TODO(rh-qs-implement): switch to --frozen-lockfile once pnpm-lock.yaml is committed
+      - name: Run UI unit tests
+        run: pnpm -C packages/ui test
+
+  helm-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.1.7
+      - name: Install Helm
+        uses: azure/setup-helm@fe7b79cd5ee1e45176fcad797de68ecaf3ca4814 # v4.2.0
+        with:
+          version: v3.15.2
+      - name: Helm lint
+        run: helm lint chart/

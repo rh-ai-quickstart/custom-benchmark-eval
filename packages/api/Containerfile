@@ -1,0 +1,26 @@
+# FastAPI backend for the custom-benchmark-eval AI Quickstart.
+FROM registry.access.redhat.com/ubi9/python-312
+
+# Install uv for dependency management.
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+
+WORKDIR /app
+
+# Copy project metadata and source, then install into a project venv.
+COPY pyproject.toml README.md ./
+COPY src ./src
+
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
+    PATH="/app/.venv/bin:${PATH}"
+
+RUN uv sync --no-dev --no-editable
+
+# OpenShift runs containers with an arbitrary (non-root) UID that belongs to
+# group 0. Grant group 0 the access the random UID needs.
+RUN chgrp -R 0 /app && chmod -R g=u /app
+
+USER 1001
+
+EXPOSE 8000
+
+CMD ["uvicorn", "custom_benchmark_eval_api.main:app", "--host", "0.0.0.0", "--port", "8000"]

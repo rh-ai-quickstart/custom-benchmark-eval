@@ -1,0 +1,7 @@
+# CODEOWNERS for custom-benchmark-eval
+#
+# Default owners for everything in the repo. Adjust these teams/users to match
+# the actual maintainers and add more specific path rules as the repo grows
+# (e.g. `/packages/api/ @team-backend`, `/packages/ui/ @team-frontend`).
+
+* @rh-ai-quickstart/maintainers
