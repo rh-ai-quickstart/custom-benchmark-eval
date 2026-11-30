@@ -1,0 +1,126 @@
+# ─── Header ───────────────────────────────────────────────
+spec_version: 1
+quickstart_name: "Evaluate AI Models on Benchmarks You Define"  # retitled from issue #84's "...AI Agents..." to match model-eval-only scope (user-confirmed)
+slug: custom-benchmark-eval
+skill: rh-qs-discovery
+created_at: "2026-11-30T00:00:00Z"
+
+# ─── Inputs ──────────────────────────────────────────────
+inputs:
+  prior_manifests: []    # Discovery is the first skill — no upstream manifests
+  user_inputs:
+    - type: document
+      source: "Backlog issue rh-ai-quickstart/ai-quickstart-contrib #84 — '[Quickstart suggestion]: Evaluate AI Agents on Benchmarks You Define'"
+
+# ─── Interview Plan ──────────────────────────────────────
+interview_plan:
+  completed_sections:
+    - section: use_case_summary
+      source: user_input
+      confidence: high
+      summary: "CORE EMPHASIS (user: 'this is mostly supposed to be about building a custom benchmark'): the hero experience is AUTHORING a custom evaluation benchmark from your own domain/backlog — not just running off-the-shelf tasks. Build defensible, reproducible evidence about a model before scaling it. Supporting cast: an open-weight model served with vLLM on OpenShift AI, and any evaluation expressible as a command (lm-eval task, LightEval suite, or plain script) running through a shared job queue + results contract → comparable metrics (accuracy, tokens, cost, time) → leaderboard. The 'any command' extensibility exists to let users author THEIR benchmark; the authoring workflow is the centerpiece, serving/queue/leaderboard are the scaffolding around it."
+    - section: ai_touchpoints
+      source: interview
+      confidence: high
+      summary: "Central AI capability is MODEL EVALUATION & BENCHMARKING (user: 'probably models' — leaning model-eval, not agent-eval; agent evaluation is OUT of scope unless user revisits). Open-weight model served via vLLM; evaluations run via lm-eval / LightEval / custom scripts against the served model's completions. Genuine AI capability present."
+    - section: user_flows
+      source: interview
+      confidence: high
+      summary: "Persona: public-sector platform engineer. HERO FLOW = authoring a custom benchmark: define the benchmark (tasks + dummy data + scoring/metrics) from your own domain/modernization backlog → run it against the served model through the harness/job queue → get grounded, reproducible metrics → compare on the leaderboard before scaling. The authoring/define step is the emphasis; running + leaderboard are the payoff. SURFACE: Web UI (user-confirmed) — dashboard to author/submit benchmarks and view the leaderboard/metrics."
+    - section: data_model
+      source: interview
+      confidence: high
+      summary: "Benchmark/task definitions (user-authored), model outputs, metrics (accuracy, tokens, cost, time), leaderboard entries. STORAGE (user-approved): S3-compatible object storage for raw run outputs/logs + a small database for structured leaderboard entries. RESULTS CONTRACT: a defined JSON schema per run (model, benchmark, metrics, timestamp). All example data is synthetic/dummy (no real data). CANDIDATE TOOL (user-referenced, NOT binding — for rh-qs-architect to evaluate): user has used 'Harbor' as a benchmarking tool; consider it among harness options alongside lm-eval / LightEval / plain-script modes."
+    - section: deploy_target
+      source: interview
+      confidence: medium
+      summary: "OpenShift AI — eval harness + job queue on-cluster; open-weight model served with vLLM via ON-CLUSTER GPU serving (no remote endpoint, per no-secrets constraint). GPU DETERMINATION (user-confirmed): GPU required, but footprint must be accessible to someone with OCP and 'a few GPUs' — modest, not a large cluster. Exact model left to architect but anchored to that envelope (8B-class open-weight fits). DEPLOY TARGETS (user-confirmed): (1) OpenShift AI — primary; (2) local dev (podman/compose) — also supported for the eval harness + UI + job queue, BUT the user must be able to serve/reach a model-under-test somewhere (a locally-served open-weight model or an existing reachable endpoint). The eval harness treats the model as a configurable endpoint; local dev just means that endpoint isn't the on-cluster vLLM one. Keep local-dev model config key-free where possible per the no-secrets constraint."
+    - section: constraints_and_non_goals
+      source: user_input
+      confidence: high
+      summary: "HARD CONSTRAINT (user's words): 'We definitely don't want any secrets or anything private to be created as part of this quickstart' and 'We can have dummy data but not real data.' No secrets/credentials/private data created or required; shipped example data must be synthetic/dummy only (a working benchmark template users adapt to their own data), never real/sensitive data. Nudges toward on-cluster vLLM serving (in-cluster service-to-service, no remote API key) over a remote endpoint that needs a bearer token; the shipped example must not require users to supply private keys or data. Note for later phases: the org-template chart ships chart/templates/test-model-access.yaml with a bearer-token pattern (Authorization: Bearer {{ .Values.model.api_key }}). No secret is stored — model is {} by default so the key is unset and the test Pod does not render — but if anyone later sets model.api_key it would land in Pod command args. Keep the default on-cluster, key-free serving path so this stays inert; revisit only if a remote endpoint is ever introduced. NON-GOALS (user-approved): no agent/tool-use evaluation (model-eval only); no automated remediation of legacy code; no production multi-tenant scale; no real/private data (dummy only); no secrets. GOVERNMENT framing is a narrative use case only — no hard compliance (FIPS/air-gap/FedRAMP) in scope. Evaluation is BATCH via the job queue — no real-time requirement beyond serving the model under test. The issue's 'maintenance plan owned by the original developer' is contribution-process metadata, NOT a quickstart feature."
+
+  remaining_questions:
+    # RESOLVED (interview): agents-vs-models — user chose model evaluation ('probably models'); agent-eval out of scope.
+    # RESOLVED (interview): UI — user chose a Web UI (dashboard for job submission + leaderboard/metrics).
+    # RESOLVED (interview): Models/serving — on-cluster vLLM GPU serving, sized for OCP + 'a few GPUs' (8B-class envelope); exact model deferred to architect.
+    # RESOLVED (interview): Deploy — OpenShift AI (primary) + local dev (podman/compose); local dev requires the user to serve/reach a model endpoint.
+    # RESOLVED (interview): Storage — S3-compatible object storage (raw outputs/logs) + small DB (leaderboard); JSON results contract per run.
+    # RESOLVED (interview): Shipped example — ONE fully worked 'author your own benchmark' example with dummy data (the clone-and-adapt template) + brief stubs for the three command modes (lm-eval / LightEval / plain script) as the extensibility path. Authoring template + walkthrough is the deliverable, not a pile of pre-built benchmarks.
+    # RESOLVED (interview): Compliance — Government is a narrative use case only; no hard compliance (FIPS/air-gap/FedRAMP) in scope.
+    # RESOLVED (interview): Non-goals — model-eval only (no agent/tool-use eval), no code remediation, no multi-tenant production scale, no real/private data, no secrets.
+    []
+
+  gap_questions:
+    # RESOLVED (interview): batch via job queue, no real-time requirement beyond serving the model under test.
+    # RESOLVED (interview): maintenance plan = contribution-process metadata, not a quickstart feature.
+    # OPEN (low priority, deferrable to architect): concurrency/scale of the job queue — quickstart targets a modest demo scale by default.
+    - question: "How many concurrent eval jobs / expected scale of the job queue?"
+      relevance: "Affects job-queue and model-serving sizing, though a quickstart typically targets a modest demo scale. Low priority — a modest demo default is assumed unless the user specifies otherwise."
+
+# ─── Backlog Check ───────────────────────────────────────
+backlog_check:
+  status: unique
+  matches:
+    - issue_number: 84
+      title: "[Quickstart suggestion]: Evaluate AI Agents on Benchmarks You Define"
+      overlap_pct: 100
+      overlap_explanation: "This idea originates from issue #84 — it is the source, not a collision. A keyword search for evaluation/benchmark/vLLM/leaderboard/agent returned no other overlapping backlog items."
+  decision: proceed
+  decision_rationale: "Idea comes directly from the backlog; no other similar or duplicate items exist. Proceeding to build the PRD for #84."
+
+# ─── Issue Destination ───────────────────────────────────
+issue_destination:
+  repo: rh-ai-quickstart/ai-quickstart-contrib
+  issue_url: "https://github.com/rh-ai-quickstart/ai-quickstart-contrib/issues/84"
+
+# ─── Acceptance Criteria ─────────────────────────────────
+acceptance_criteria:
+  - id: ac-1
+    description: "PRD has a concrete problem statement with target persona"
+    validation: "manual review"
+    requires_user_approval: true
+  - id: ac-2
+    description: "At least one user flow is described step by step"
+    validation: "manual review"
+    requires_user_approval: true
+  - id: ac-3
+    description: "AI touchpoints are identified with rationale"
+    validation: "manual review"
+    requires_user_approval: true
+  - id: ac-4
+    description: "Deploy target is specified with GPU determination"
+    validation: "manual review"
+    requires_user_approval: true
+  - id: ac-5
+    description: "Scope boundaries are defined with at least one non-goal"
+    validation: "manual review"
+    requires_user_approval: true
+  - id: ac-6
+    description: "No invented requirements — all PRD content traces to user input"
+    validation: "manual review"
+    requires_user_approval: true
+
+# ─── Validation Rules ────────────────────────────────────
+validation_rules:
+  - id: vr-1
+    check: "All required PRD sections have content (use_case_summary, user_flows, data_model, ai_touchpoints, deploy_target, constraints_and_non_goals)"
+    severity: blocker
+  - id: vr-2
+    check: "AI touchpoints section identifies at least one AI capability — if none, the quickstart should be rejected"
+    severity: blocker
+  - id: vr-3
+    check: "Backlog check was performed and result recorded"
+    severity: blocker
+  - id: vr-4
+    check: "Slug follows naming convention (lowercase, hyphenated, no special characters)"
+    severity: blocker
+  - id: vr-5
+    check: "Open questions section exists (may be empty if all questions resolved)"
+    severity: warning
+
+# ─── Dependencies ────────────────────────────────────────
+dependencies: []
+# Discovery is the first pipeline skill — no upstream spec dependencies.
+# Downstream skills (rh-qs-architect) will reference the PRD at
+# .rhoai-qs/<slug>/.qs-factory/prds/prd.md, not this spec file.
