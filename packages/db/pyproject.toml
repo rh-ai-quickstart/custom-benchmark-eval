@@ -5,7 +5,7 @@ description = "SQLAlchemy models and Alembic migrations for custom-benchmark-eva
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "sqlalchemy>=2",
+    "sqlalchemy[asyncio]>=2",
     "alembic",
     "asyncpg",
 ]

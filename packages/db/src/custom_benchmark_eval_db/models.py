@@ -3,9 +3,12 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ForeignKey, func
+from sqlalchemy import JSON, ForeignKey, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+# JSONB on PostgreSQL (production), portable JSON elsewhere (e.g. SQLite in tests).
+JSONType = JSON().with_variant(JSONB, "postgresql")
 
 
 class Base(DeclarativeBase):
@@ -20,7 +23,7 @@ class Benchmark(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(index=True, unique=True)
     description: Mapped[str | None] = mapped_column(default=None)
-    definition: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    definition: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     runs: Mapped[list["EvalRun"]] = relationship(back_populates="benchmark")
