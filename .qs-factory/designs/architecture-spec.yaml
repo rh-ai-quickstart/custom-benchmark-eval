@@ -1,0 +1,212 @@
+# ─── Header ───────────────────────────────────────────────────
+spec_version: 1
+quickstart_name: "Evaluate AI Models on Benchmarks You Define"
+slug: custom-benchmark-eval
+skill: rh-qs-architect
+created_at: "2026-11-30T22:00:00Z"
+
+# ─── Technology Stack ─────────────────────────────────────────
+technology_stack:
+  frontend: "React 19 with TypeScript, Vite build — web UI to author/submit benchmarks and view the leaderboard"
+  backend: "FastAPI with Python 3.12+, UV package manager, Pydantic v2 — API for benchmark authoring, job submission, and leaderboard reads"
+  eval_harness: "Python command-runner that executes any evaluation as a command; featured tool: Harbor; generic adapters for lm-eval, LightEval, and plain scripts"
+  job_execution: "Native Kubernetes Jobs (batch/v1) — one Job per eval run, created and watched by the API via an in-cluster client (no external broker, key-free)"
+  database: "PostgreSQL (leaderboard entries and run metadata)"
+  vector_db: "n/a — no vector search/RAG; the pgvector chart is used purely as the PostgreSQL provider (extension unused)"
+  model_serving: "vLLM serving Granite 3.1 8B Instruct via ai-architecture-charts/llm-service (RHOAI Model Serving / KServe)"
+  object_storage: "MinIO (S3-compatible) via ai-architecture-charts/minio — raw eval outputs and run logs"
+  local_runtime: "podman-compose — harness, job runner, UI, and API; model-under-test is a user-supplied/reachable endpoint locally"
+  monorepo: "Turborepo with pnpm and uv"
+  deploy_platform: "Red Hat OpenShift AI"
+
+# ─── Components ───────────────────────────────────────────────
+components:
+  ui:
+    type: ui
+    role: "Web UI to author/submit custom benchmarks and view the leaderboard/metrics (the authoring experience is the hero)"
+    technology: "React 19, TypeScript, Vite"
+    delivery: application
+    kb_sources:
+      - path: components/react-frontend.md
+        match_reason: "React 19 + Vite SPA patterns with nginx container and API proxy — matches the UI component and react/typescript/vite stack."
+      - path: components/react-ui-app.md
+        match_reason: "React SPA structure and OpenShift Route/runtime-config wiring for an in-cluster backend."
+    dependencies:
+      - component: api
+        reason: "UI reads leaderboard data and submits benchmark/eval jobs through the API."
+
+  api:
+    type: backend
+    role: "Accepts benchmark definitions and eval-job submissions, creates Kubernetes Jobs, serves leaderboard and run-detail data"
+    technology: "FastAPI, Python 3.12+, Pydantic v2"
+    delivery: application
+    constraints:
+      - "Creates eval Jobs via a namespaced ServiceAccount with least-privilege RBAC (create/watch/list Jobs in own namespace); no cluster-admin."
+    kb_sources:
+      - path: components/fastapi-backend.md
+        match_reason: "FastAPI backend patterns incl. async job queue and K8s Job orchestration — matches the api component and fastapi/python stack."
+    dependencies:
+      - component: db
+        reason: "Reads/writes leaderboard entries and run metadata."
+      - component: object-storage
+        reason: "Fetches raw run outputs/logs for run-detail views."
+      - component: eval-harness
+        reason: "Packages the benchmark run contract the worker Jobs execute."
+
+  eval-harness:
+    type: backend
+    role: "Tool-agnostic command-runner that executes a benchmark as a command against the served model and emits metrics under the results contract; features Harbor, with lm-eval/LightEval/script adapters as the generic extensibility path"
+    technology: "Python command-runner featuring Harbor (lm-eval / LightEval / plain-script adapters)"
+    delivery: application
+    constraints:
+      - "Harbor's concrete install/CLI invocation to be confirmed during rh-qs-implement."
+      - "Ships ONE fully worked 'author your own benchmark' example using dummy data (clone-and-adapt template); no real/private data."
+    kb_sources:
+      - path: architectures/evaluation-pipeline.md
+        match_reason: "Directly models an eval harness with benchmark scoring and leaderboard output — matches the model-evaluation and benchmarking patterns."
+      - path: components/evaluations.md
+        match_reason: "Containerized eval framework (Containerfile + compose profile + Helm test job) reusing the app's own model endpoint as judge."
+      - path: components/benchmarks.md
+        match_reason: "Pluggable benchmark plugins with LLM-as-judge scoring and leaderboard-style structured output — matches the benchmarking pattern."
+    dependencies:
+      - component: model-serving
+        reason: "Runs benchmark prompts against the served model-under-test."
+
+  worker:
+    type: worker
+    role: "Executes a queued eval run as a Kubernetes Job: runs the harness command, captures outputs/logs to object storage, writes metrics to the DB"
+    technology: "Native Kubernetes Jobs (batch/v1); same container image as the eval-harness"
+    delivery: application
+    constraints:
+      - "backoffLimit tuned so eval failures are definitive signals; ttlSecondsAfterFinished auto-cleans completed Jobs."
+      - "Modest demo scale — no production multi-tenant concurrency."
+    kb_sources:
+      - path: deployment/helm-eval-job-test-hook-deepeval-llm.md
+        match_reason: "Per-run evaluation Job with an init container waiting on backend/model readiness — matches native K8s eval Jobs (Q1)."
+      - path: components/agent-evaluation.md
+        match_reason: "Evaluation runs as jobs writing structured metrics/datasets — matches the model-evaluation pattern and job-queue/worker components."
+    dependencies:
+      - component: model-serving
+        reason: "Inference endpoint for the benchmark run."
+      - component: object-storage
+        reason: "Writes raw outputs and logs."
+      - component: db
+        reason: "Writes structured metrics (results contract) for the leaderboard."
+
+  model-serving:
+    type: inference
+    role: "On-cluster serving of the open-weight model-under-test (Granite 3.1 8B Instruct) via vLLM; OpenAI-compatible, key-free in-cluster endpoint"
+    technology: "vLLM serving Granite 3.1 8B Instruct"
+    delivery: chart+rhoai
+    chart:
+      name: ai-architecture-charts/llm-service
+      version: "pin-at-deploy"   # exact chart version pinned when wired in rh-qs-deploy
+    rhoai_features:
+      - feature: "Model Serving (KServe) InferenceService"
+        purpose: "Serves the vLLM model with an OpenAI-compatible API consumed by the eval workers."
+      - feature: "GPU accelerator profiles"
+        purpose: "Schedules the model onto GPU; sized for OCP + a few GPUs (8B-class envelope)."
+    constraints:
+      - "GPU required but modest — must run for a user with OpenShift and a few GPUs; not a large cluster."
+      - "Default serving path is key-free (model.api_key stays unset); the inert test-model-access bearer template does not render."
+    kb_sources:
+      - path: components/model-serving.md
+        match_reason: "Deploys vLLM via KServe InferenceService — matches the model-serving component and vllm/granite/KServe stack."
+      - path: architectures/model-serving-gateway.md
+        match_reason: "vLLM behind KServe consumed by downstream services — matches the model-serving pattern."
+      - path: deployment/kserve-vllm-cpu-oci-modelcar-no-gpu.md
+        match_reason: "KServe ServingRuntime + InferenceService running vLLM (serving-config reference; this quickstart uses the GPU path)."
+
+  db:
+    type: database
+    role: "Relational store for leaderboard entries and run metadata (results contract: model, benchmark, metrics, timestamp)"
+    technology: "PostgreSQL (pgvector chart as the Postgres provider; vector extension unused)"
+    delivery: chart
+    chart:
+      name: ai-architecture-charts/pgvector
+      version: "pin-at-deploy"   # pgvector chart used purely as PostgreSQL; pinned in rh-qs-deploy
+    constraints:
+      - "No vector search — pgvector extension intentionally unused; chosen because the ecosystem has no plain-PostgreSQL chart (user-approved)."
+    kb_sources:
+      - path: deployment/helm-initcontainer-db-wait-alembic-migration-chain.md
+        match_reason: "pg_isready init-container wait + Alembic migration chain before the API starts — matches PostgreSQL delivery (Q4)."
+
+  object-storage:
+    type: database
+    role: "S3-compatible object storage for raw eval outputs and run logs"
+    technology: "MinIO (S3-compatible)"
+    delivery: chart
+    chart:
+      name: ai-architecture-charts/minio
+      version: "pin-at-deploy"   # pinned when wired in rh-qs-deploy
+    constraints:
+      - "Dummy data only — no real/private artifacts stored."
+    kb_sources:
+      - path: deployment/helm-minio-post-install-bucket-creation-mc-job.md
+        match_reason: "MinIO deployment with a post-install mc Job to create the default bucket — matches MinIO object storage (Q3)."
+
+# ─── Integration & Data Flow ──────────────────────────────────
+integration_patterns:
+  protocols:
+    - pair: "Backend API → Kubernetes control plane"
+      protocol: "Kubernetes Jobs API (batch/v1) via in-cluster client — API creates one Job per eval run and watches status to completion; no external broker (key-free job queue)."
+    - pair: "Eval worker → vLLM (model serving)"
+      protocol: "OpenAI-compatible HTTP (/v1/chat/completions) to the in-cluster KServe/llm-service endpoint; key-free, no bearer token."
+    - pair: "Eval worker → MinIO (object storage)"
+      protocol: "S3 API (PutObject) for raw eval outputs and run logs."
+  data_flows:
+    - name: "Eval run (batch)"
+      path: "Frontend (author/submit benchmark) → Backend API → Kubernetes Jobs API (create Job) → eval worker runs harness command-runner (Harbor) → vLLM (inference) → raw outputs/logs to MinIO (S3) + structured metrics (results contract) to PostgreSQL"
+    - name: "Leaderboard read"
+      path: "Frontend → Backend API → PostgreSQL (leaderboard query) → Response"
+    - name: "Raw artifact retrieval"
+      path: "Frontend (view run detail) → Backend API → MinIO (fetch raw outputs/logs) → Response"
+  security_boundaries:
+    - point: "Backend API → Kubernetes Jobs API"
+      mechanism: "Namespaced ServiceAccount + least-privilege RBAC Role (create/watch/list Jobs in own namespace); no cluster-admin."
+    - point: "Eval worker → vLLM model serving"
+      mechanism: "In-cluster service DNS, key-free — no bearer token; model.api_key stays unset so the inert test-model-access bearer template never renders."
+    - point: "MinIO & PostgreSQL credentials"
+      mechanism: "Helm-generated OpenShift Secrets, mounted via env/volume to API and worker. No credential literals in the repo; no real/private data (user-confirmed: secrets live in OpenShift, never in commits). .gitignore guards against stray secret files; gitleaks pre-commit to be set up in rh-qs-scaffold."
+    - point: "Frontend → Backend API"
+      mechanism: "OpenShift Route for external access; no application auth required for the demo (dummy data only)."
+
+# ─── Architecture Diagram ─────────────────────────────────────
+architecture_diagram_path: .rhoai-qs/custom-benchmark-eval/.qs-factory/designs/architecture-diagram.mmd
+
+# ─── Testing Strategy ─────────────────────────────────────────
+testing_strategy:
+  profile: standard
+  rationale: "Full app with in-cluster services (UI + API + DB + object storage + model serving) but not an agent. The product's own eval mechanism also provides a natural end-to-end smoke test (run a dummy benchmark, assert metrics land on the leaderboard)."
+
+  unit_tests:
+    python:
+      scope: "API routes, Pydantic schemas, benchmark-definition parsing, results-contract serialization, K8s Job creation logic (mocked client)"
+      runs_on: "Every PR (pr-checks / ci.yaml)"
+    typescript:
+      scope: "UI components and hooks (benchmark authoring form, leaderboard views)"
+      runs_on: "Every PR"
+
+  integration_tests:
+    scope: "API + PostgreSQL + MinIO + Kubernetes Jobs (create/watch) wired together on Kind"
+    runs_on: "PR E2E on pull_request only when Kind deployment needs no repo secrets/vars"
+
+  e2e_tests:
+    scope: "Author → submit → run a dummy benchmark against the served model → metrics appear on the leaderboard; harness eval-Job smoke test"
+    runs_on: "PR E2E only when deployment and tests need no repo secrets/vars; otherwise nightly (model serving + GPU typically push this to nightly)"
+
+  helm_validation:
+    scope: "Exported manifests valid for llm-service, minio, pgvector, and the application chart (incl. eval-Job templates and RBAC)"
+    runs_on: "Every PR"
+
+# ─── Dependencies ─────────────────────────────────────────────
+dependencies:
+  - spec: .rhoai-qs/custom-benchmark-eval/.qs-factory/prds/prd.md
+    fields_used: [use_case_summary, user_flows, data_model, ai_touchpoints, deploy_target, constraints_and_non_goals]
+    content_hash: "sha256:9d0a31f4d01ae93f94efd41c533aaf4b547a6f8c56aea42f8aa74fdebcffc3b3"
+  - spec: .rhoai-qs/custom-benchmark-eval/.qs-factory/pipeline/prd-features.yaml
+    fields_used: [input_features, deployment_questions_resolved, decision_points_resolved]
+    content_hash: "sha256:ae29c344050496ab57188641b8ac4be26bfedfa4eb7662589352a0ca50da60f9"
+  - spec: .rhoai-qs/custom-benchmark-eval/.qs-factory/pipeline/kb-scores.yaml
+    fields_used: [results]
+    content_hash: "sha256:4349f84070cbeecce41557d1ecac58c5cef513f541ad6dd94dfe7df280faf1b9"

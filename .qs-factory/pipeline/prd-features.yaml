@@ -1,0 +1,62 @@
+# PRD feature profile for custom-benchmark-eval
+# Extracted from .rhoai-qs/custom-benchmark-eval/.qs-factory/prds/prd.md
+# Drives chart selection and architecture mapping in rh-qs-architect.
+
+input_features:
+  components:
+    - ui                 # web UI to author/submit benchmarks and view the leaderboard
+    - api                # backend that accepts jobs and serves leaderboard data
+    - eval-harness       # runs any evaluation expressible as a command
+    - job-queue          # batch queue that runs eval jobs against the served model
+    - worker             # executes queued eval jobs, captures outputs/metrics
+    - model-serving      # on-cluster vLLM serving of the model-under-test
+    - db                 # structured leaderboard entries
+  tech_stack:
+    - vllm               # on-cluster serving of the open-weight model-under-test (explicit)
+    - podman-compose     # local dev path for harness, job queue, and UI (explicit)
+    - harbor             # FEATURED benchmarking tool (user choice) — command-runner wraps it
+    - lm-eval            # extensibility example for the eval harness
+    - lighteval          # extensibility example for the eval harness
+    - command-runner     # harness runs any evaluation expressible as a command
+    - kubernetes-jobs    # job-queue mechanism on-cluster (user choice) — one K8s Job per eval run, key-free
+    - react              # UI (default stack)
+    - typescript         # UI (default stack)
+    - vite               # UI build (default stack)
+    - fastapi            # API (default stack)
+    - python             # API (default stack, 3.12+)
+    - postgresql         # leaderboard DB (default)
+    - minio              # object storage for raw run outputs/logs (user choice)
+    - granite            # model-under-test default: Granite 3.1 8B Instruct (swappable)
+    - pgvector           # pgvector chart used as the PostgreSQL backend for the leaderboard (extension unused)
+    - KServe             # RHOAI Model Serving (KServe) backs the llm-service vLLM deployment
+  ai_pattern:
+    - model-evaluation   # central capability: custom benchmark authoring + scoring
+    - benchmarking       # leaderboard comparison of runs/models
+    - model-serving      # served open-weight model as the model-under-test
+    # explicitly NOT: agent / tool-use evaluation (out of scope)
+  platform:
+    - openshift-ai       # primary deploy target (required)
+    - gpu                # required for on-cluster path, modest (a few GPUs, 8B-class model)
+    - local-dev          # secondary: podman/compose, user supplies model-under-test endpoint
+  data_layer:
+    - object-storage     # S3-compatible storage for raw run outputs and logs
+    - database           # small DB for structured leaderboard entries
+    - dataset-upload     # user-authored benchmark/task definitions and datasets (dummy only)
+    - results-contract   # JSON schema per run: model, benchmark, metrics, timestamp
+
+deployment_questions:
+  - "How many concurrent eval jobs / what job-queue scale should the quickstart target? (low priority, defaulting to modest demo scale)"
+  - "How should eval jobs be enqueued and triggered through the UI, and what backs the job queue mechanism on-cluster?"
+  - "How should the inert chart/templates/test-model-access.yaml (Authorization: Bearer model.api_key) be reconciled to keep the default serving path key-free?"
+
+deployment_questions_resolved:
+  - "Job-queue scale: modest demo scale (default accepted by user)."
+  - "Job queue mechanism: native Kubernetes Jobs — API creates one K8s Job per eval run, watches completion; no extra broker, key-free (user choice)."
+  - "test-model-access.yaml: keep default serving in-cluster so model.api_key stays unset and the bearer-token template does not render; finalized in rh-qs-deploy (no secret)."
+
+decision_points_resolved:
+  - "Benchmarking tool: HARBOR is the featured tool (user choice). The eval-harness is a command-runner that wraps Harbor as the shipped example; lm-eval / LightEval / plain scripts remain as the generic extensibility path. NOTE: Harbor's concrete install/CLI invocation to be confirmed during rh-qs-implement."
+  - "Model-under-test: Granite 3.1 8B Instruct (default, user-accepted) served via vLLM; swappable."
+  - "Object storage: MinIO (ai-architecture-charts minio subchart) — user choice."
+  - "Database: PostgreSQL for leaderboard entries (default, user-accepted)."
+  - "App tech stack: React 19 + TypeScript + Vite (UI); FastAPI + Python 3.12 + Pydantic v2 (API) — defaults, user-accepted."

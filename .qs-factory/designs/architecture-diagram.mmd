@@ -1,0 +1,21 @@
+flowchart TB
+  User -->|HTTP| Route[OpenShift Route]
+  Route --> UI[Frontend<br/>React 19 + Vite]
+  UI -->|REST| API[Backend API<br/>FastAPI]
+
+  API -->|Jobs API batch/v1 create + watch 🔒| JOBS[Job queue + workers<br/>Native K8s Jobs]
+  JOBS -->|runs one Job per eval run| HARNESS[Eval harness<br/>Harbor command-runner]
+
+  HARNESS -->|OpenAI HTTP /v1/chat/completions| LLM{{llm-service / vLLM<br/>Granite 3.1 8B}}
+  HARNESS -->|S3 PutObject 🔒| MINIO{{MinIO}}
+  HARNESS -->|SQL metrics 🔒| DB{{PostgreSQL + pgvector}}
+
+  API -->|SQL leaderboard read 🔒| DB
+  API -->|S3 artifact retrieval 🔒| MINIO
+
+  subgraph legend [Legend]
+    direction LR
+    L_other[Not a subchart]
+    L_chart{{Ready subchart}}
+    L_sec["🔒 = Auth/secrets"]
+  end
