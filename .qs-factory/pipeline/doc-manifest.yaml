@@ -1,0 +1,59 @@
+spec_version: 2
+quickstart_name: "Evaluate AI Models on Benchmarks You Define"
+slug: custom-benchmark-eval
+skill: rh-qs-document
+created_at: "2026-11-30T23:22:00Z"
+
+documentation:
+  readme:
+    path: README.md
+    sections:
+      - name: Overview
+        status: complete
+      - name: Detailed description
+        status: complete
+      - name: Architecture diagrams
+        status: complete
+        diagram_source: architecture-spec.yaml
+      - name: Requirements
+        status: complete
+      - name: Deploy
+        status: complete
+      - name: Repository structure
+        status: complete
+      - name: References
+        status: complete
+      - name: Technical details
+        status: complete
+        source: implementation-manifest.yaml
+      - name: Tags
+        status: complete
+
+  tags:
+    title: "Evaluate AI models on benchmarks you define"
+    description: "Author custom evaluation benchmarks and run them against an open-weight model on OpenShift AI, with reproducible metrics on a leaderboard"
+    industry: "Public sector"
+    product: "OpenShift AI"
+    use_case: "model evaluation, benchmarking, MLOps"
+    partner: "N/A"
+    contributor_org: "Red Hat"
+
+validation:
+  all_make_targets_exist: true
+  all_urls_well_formed: true
+  diagram_matches_components: true
+  no_contributor_todo_remaining: true
+  tags_complete: true
+  user_approved: false   # README drafted pre-cluster-deploy; confirm after live verify-deploy
+
+# Note: deploy-state.yaml and security-report.yaml are not yet produced — the live
+# deploy (rh-qs-debug-and-deploy) and rh-qs-secure report are pending a cluster.
+# README deploy/validation steps reflect the verified Helm config (helm lint +
+# template), not a live cluster run; revisit after rh-qs-verify-deploy.
+dependencies:
+  - spec: implementation-manifest.yaml
+    fields_used: [packages]
+    content_hash: "sha256:ea9d4677ebdcaedb8eabb1ed18a09d7241aa49c05bae1230b9642badc97729e7"
+  - spec: architecture-spec.yaml
+    fields_used: [components, architecture_diagram_path]
+    content_hash: "sha256:1e4cca9dd6d53a9afb1befc73be788316cb8f5c167c16a77274c451a41aa7f25"

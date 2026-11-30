@@ -1,36 +1,11 @@
-# [INSERT quickstart title here]
+# Evaluate AI models on benchmarks you define
 
-> **CONTRIBUTOR TODO: update title**
->
-> Replace the H1 title above with your quickstart title
->
-> **TITLE requirements:**
-> - MAX CHAR: 64
-> - Industry use case, e.g.: "Protect patient data with LLM guardrails"
->
-> _TITLE will be extracted for publication._
-
-[Add your short description here - max 160 characters]
-
-> **CONTRIBUTOR TODO: short description**
->
-> Add a SHORT DESCRIPTION of your use case between H1 title and the Table of Contents
->
-> **SHORT DESCRIPTION requirements:**
-> - MAX CHAR: 160
-> - Describe the INDUSTRY use case
->
-> _SHORT DESCRIPTION will be extracted for publication._
+Author your own evaluation benchmarks and run them against an open-weight model on OpenShift AI, with reproducible metrics on a leaderboard.
 
 ## Table of Contents
 
-> **CONTRIBUTOR TODO: update table of contents links**
->
-> This section is recommended for better navigation. The links below are examples - update them to match your actual README sections.
-
 - [Overview](#overview)
 - [Detailed description](#detailed-description)
-  - [See it in action](#see-it-in-action)
   - [Architecture diagrams](#architecture-diagrams)
 - [Requirements](#requirements)
   - [Minimum hardware requirements](#minimum-hardware-requirements)
@@ -48,387 +23,162 @@
 
 ## Overview
 
-> **CONTRIBUTOR TODO: add overview**
->
-> Write 2-4 sentences that give a high-level summary of what this quickstart does.
->
-> **Focus on:**
-> - What problem does this solve?
-> - Who is this for? (e.g., "Healthcare providers managing patient data")
-> - What will users be able to do after deploying this?
->
-> Keep it non-technical - save technical details for later sections.
+Adopting an AI model responsibly means having **defensible, reproducible evidence** about how it performs on *your* work — not on a generic public benchmark. This quickstart lets you **build a custom evaluation benchmark** from your own domain, run it against an open-weight model you serve on OpenShift AI, and compare results on a leaderboard. It's aimed at platform engineers and teams (the narrative use case is a public-sector engineer evaluating a model before pointing it at legacy-code modernization) who need grounded numbers before scaling a model into production.
 
 ## Detailed description
 
-> **CONTRIBUTOR TODO: add detailed description**
->
-> Write 2-3 paragraphs that expand on the overview.
->
-> **Include:**
-> - The business/industry problem in more detail
-> - How this quickstart addresses that problem
-> - Key features or capabilities users will gain
-> - Real-world scenarios where this would be used
->
-> This is about the USE CASE, not the technology. Don't explain how it works technically yet.
->
-> **Example:** "In healthcare settings, clinicians often need to quickly access patient information while ensuring HIPAA compliance. This quickstart demonstrates how AI can summarize patient records while maintaining strict data privacy through guardrails..."
+Teams are under pressure to adopt AI, but "it looks good in a demo" is not evidence. The hero of this quickstart is the **authoring** step: you define a benchmark as a small JSON document — a set of cases (prompt + expected answer) and a scoring rule — starting from a shipped, synthetic-data example you clone and adapt.
 
+When you run a benchmark, the application evaluates the served model case by case, scores the outputs, and records a **results contract** of metrics (accuracy, tokens, cost, time). Raw per-case outputs are written to S3-compatible object storage, and a row is added to the **leaderboard** so you can compare models and benchmark versions over time. The model under test is an open-weight model served on-cluster with vLLM (via KServe), so the default path is self-contained and key-free.
 
-### See it in action
-
-> **CONTRIBUTOR TODO: add demo links**
->
-> This section is RECOMMENDED but optional.
->
-> **Add links to:**
-> - Arcade interactive demos (preferred)
-> - YouTube/video walkthroughs
-> - Live demo instances (if available)
->
-> This helps users see the value before deploying. Many users don't have immediate access to deployment environments, so demos are crucial.
->
-> **Example:**
-> - [Try the interactive demo](https://example.com/interactive-demo-link)
-> - [Watch the 3-minute walkthrough](https://example.com/demo-video)
+The quickstart is deliberately scoped to **model evaluation** (not agent/tool-use evaluation) and ships with **synthetic/dummy data only** — it is a template you adapt to your own data, never a store of real or private information. The "any evaluation expressible as a command" design means the same job + results contract can later wrap other evaluation tools (`lm-eval`, LightEval, or a plain script) as an extensibility path.
 
 ### Architecture diagrams
 
-> **CONTRIBUTOR TODO: add architecture diagram**
->
-> This section is REQUIRED.
->
-> **Include:**
-> - A clear architecture diagram showing components and data flow
-> - Put image files in `docs/images/` folder
-> - Use descriptive filenames (e.g., `architecture-overview.png`)
-> - Add alt text for accessibility
->
-> **Example:**
-> ```
-> ![Architecture diagram showing data flow from user input through LLM to output](docs/images/architecture-overview.png)
-> ```
->
-> Optionally add a brief explanation of the diagram below the image.
+```mermaid
+flowchart TB
+  User -->|HTTP| Route[OpenShift Route]
+  Route --> UI[Frontend<br/>React 19 + Vite]
+  UI -->|REST /api| API[Backend API<br/>FastAPI]
+  API -->|Jobs API create+watch| JOBS[Eval worker<br/>Kubernetes Job per run]
+  JOBS -->|OpenAI HTTP /v1| LLM{{llm-service / vLLM<br/>Granite 3.1 8B}}
+  JOBS -->|S3 PutObject| MINIO{{MinIO<br/>raw outputs}}
+  JOBS -->|SQL metrics| DB{{PostgreSQL<br/>leaderboard}}
+  API -->|SQL leaderboard read| DB
+  API -->|S3 artifact read| MINIO
+```
 
+The UI and API are this quickstart's own code. Model serving (`llm-service`), object storage (`minio`), and the database (`pgvector`, used as plain PostgreSQL) come from [ai-architecture-charts](https://github.com/rh-ai-quickstart/ai-architecture-charts). The API creates one Kubernetes Job per eval run using a namespaced, least-privilege ServiceAccount.
 
 ## Requirements
 
-> _This section groups all prerequisites users need before deploying_
-
 ### Minimum hardware requirements
 
-> **CONTRIBUTOR TODO: add minimum hardware requirements**
->
-> This section is REQUIRED. Be SPECIFIC - don't say "GPU", say exactly which GPU.
->
-> **Include:**
-> - CPU: specify cores, requests, and limits
-> - Memory: specify GiB, requests, and limits  
-> - GPU: exact models (e.g., "NVIDIA A10, A100, L40S, or T4")
-> - Storage: if significant storage is needed
->
-> If your quickstart deploys a model, list the model's resource requirements separately.
->
-> **Example:**
->
-> **Application:**
-> - CPU: 2 vCPU (request) / 4 vCPU (limit)
-> - Memory: 4 GiB (request) / 8 GiB (limit)
->
-> **LLM (if deploying a model):**
-> - CPU: 4 vCPU (request) / 8 vCPU (limit)
-> - Memory: 16 GiB (request) / 32 GiB (limit)
-> - GPU: 1 NVIDIA GPU (A10, A100, L40S, T4, or similar)
->
-> > **Note**: If using MaaS (external model endpoint), GPU is not required.
+**Application (api + ui + database + object storage):**
+- CPU: ~2 vCPU (request) / ~4 vCPU (limit) total
+- Memory: ~2 GiB (request) / ~4 GiB (limit) total
+- Storage: 50 GiB each for the PostgreSQL and MinIO PVCs (adjust via subchart `volumeClaimTemplates`)
+
+**Model under test (Granite 3.1 8B Instruct via vLLM):**
+- CPU: 2 vCPU (request) / 4 vCPU (limit)
+- Memory: 16 GiB (request) / 32 GiB (limit)
+- GPU: **1 NVIDIA GPU** (A10, A100, L40S, or similar) — the quickstart targets "OpenShift + a few GPUs"
+
+> **Note:** To use a model you already serve elsewhere instead of deploying one, set `llm-service.enabled=false` and point `app.config.modelEndpoint` at your OpenAI-compatible endpoint; GPU is then not required.
 
 ### Minimum software requirements
 
-> **CONTRIBUTOR TODO: add minimum software requirements**
->
-> This section is REQUIRED. Be SPECIFIC about versions.
->
-> **Include:**
-> - OpenShift version (e.g., "OpenShift 4.14 or later")
-> - OpenShift AI version (e.g., "OpenShift AI 2.22 or later")
-> - Other platform dependencies (operators, services)
-> - Client tools (oc CLI, helm, etc.)
->
-> **BAD:** "Requires OpenShift AI"  
-> **GOOD:** "Tested with OpenShift AI 2.22-2.25 on OpenShift 4.14+"
+- Red Hat OpenShift 4.14 or later
+- Red Hat OpenShift AI 2.16 or later, with **KServe** model serving enabled
+- NVIDIA GPU Operator (for on-cluster model serving)
+- `helm` 3.12+ and `oc` 4.14+ CLIs (for creating a project; installation itself is Helm-only via the Makefile)
 
 ### Required user permissions
 
-> **CONTRIBUTOR TODO: add user permissions**
->
-> This section is REQUIRED. Be clear about what permissions are needed.
->
-> **Options:**
-> - Regular user with standard permissions (preferred!)
-> - Namespace admin
-> - Cluster admin (only if absolutely necessary - explain why)
->
-> **Example:**
->
-> This quickstart can be deployed by any user with:
-> - Permission to create projects/namespaces
-> - Permission to deploy applications via Helm
-> - No cluster admin access required
-
+Deployable by a user with:
+- Permission to create a project/namespace (or an existing namespace you can deploy into)
+- Permission to install Helm releases and create namespaced `Role`/`RoleBinding` (the API needs a namespaced Role to create eval Jobs)
+- **No cluster-admin required** — all permissions are namespace-scoped
 
 ## Deploy
 
-> _This section contains all deployment instructions_
+> Cluster installation is performed via the Makefile targets below (Helm only).
 
 ### Prerequisites
 
-> **CONTRIBUTOR TODO: verify and update prerequisites**
->
-> List specific items users must have/do BEFORE running installation commands.
->
-> **Include:**
-> - Access to specific platforms/clusters
-> - CLI tools installed (with version requirements)
-> - Authentication/credentials needed
-> - Network access requirements
->
-> **Example:**
->
-> Before deploying, ensure you have:
-> - Access to a Red Hat OpenShift cluster with OpenShift AI 2.22+ installed
-> - `oc` CLI (version 4.14+) installed and authenticated
-> - `helm` CLI (version 3.12+) installed
-> - API key for your model endpoint (if using MaaS)
+Before deploying, ensure you have:
+- Access to an OpenShift cluster with OpenShift AI (KServe) and at least one NVIDIA GPU
+- `oc` (4.14+) installed and authenticated to the cluster
+- `helm` (3.12+) installed
+- Container images for the api and ui built and pushed to a registry your cluster can pull (set `app.api.image` / `app.ui.image`), or use the published images
 
 ### Installation
 
-> **CONTRIBUTOR TODO: customize installation steps**
->
-> Provide STEP-BY-STEP instructions. Assume users have limited knowledge.
->
-> **Include:**
-> - Clear numbered steps
-> - Exact commands to run (users should be able to copy/paste)
-> - Explanation of what each major step does
-> - Any configuration choices users need to make
->
-> Test these steps yourself on a fresh environment to ensure they work!
->
-> **Key things to update:**
-> - Replace "my-quickstart" and "YOUR_QUICKSTART_NAME" with your actual names
-> - Add any additional --set flags specific to your quickstart
-> - If your quickstart requires a model, keep the model options section below
-> - If your quickstart does NOT require a model, remove the model options section below entirely
-
 1. Clone the repository:
-```bash
-git clone https://github.com/rh-ai-quickstart/YOUR_QUICKSTART_NAME.git
-cd YOUR_QUICKSTART_NAME
-```
+   ```bash
+   git clone https://github.com/rh-ai-quickstart/custom-benchmark-eval.git
+   cd custom-benchmark-eval
+   ```
 
-2. Create a new OpenShift project:
-```bash
-PROJECT="my-quickstart"
-oc new-project ${PROJECT}
-```
+2. Install with the Makefile (wraps `helm dependency update` + `helm upgrade --install`):
+   ```bash
+   make deploy NAMESPACE=custom-benchmark-eval
+   ```
 
-3. Install using Helm:
+   This deploys the api and ui, plus the `llm-service` (Granite 3.1 8B on GPU), `pgvector`, and `minio` subcharts.
 
-```bash
-helm install my-quickstart ./chart --namespace ${PROJECT}
-```
+3. **Production credentials (recommended):** the subcharts ship default demo credentials. For anything beyond a throwaway demo, supply your own via an overlay (the repo commits no secrets):
+   ```bash
+   make deploy NAMESPACE=custom-benchmark-eval HELM_ARGS="-f prod-values.yaml"
+   ```
+   where `prod-values.yaml` sets `pgvector.secret.password`, `minio.secret.user`, and `minio.secret.password` (or pre-create those Secrets).
 
-#### If your quickstart requires a model
-
-**Option A: Use your own model (MaaS - Model as a Service)**
-
-If you have an existing model endpoint, provide the model name, endpoint, and API key:
-```bash
-helm install my-quickstart ./chart --namespace ${PROJECT} \
-  --set model.name=YOUR_MODEL_NAME \
-  --set model.endpoint=YOUR_MODEL_ENDPOINT \
-  --set model.api_key=YOUR_API_KEY
-```
-
-> **Note**: The `model.endpoint` should be the full URL including protocol and port if needed (e.g., `https://my-model.example.com` or `http://my-model:8080`).
-
-**Option B: Deploy with a model included in the chart**
-
-If you don't provide any model configuration, the chart will deploy a default model on your cluster:
-```bash
-helm install my-quickstart ./chart --namespace ${PROJECT}
-```
-
-> **Note**: Option B requires a GPU available in your cluster for the LLM deployment. See [Minimum hardware requirements](#minimum-hardware-requirements) for details. You must add your own model InferenceService template under `chart/templates/` for this option to work.
-
-#### Testing model access (before deploying)
-
-If you are bringing your own model (Option A), you can verify the endpoint is reachable **before** installing the chart:
-
-```bash
-oc run test-model-access --rm -it --restart=Never \
-  --image=registry.access.redhat.com/ubi9/ubi-minimal:latest \
-  -- /bin/sh -c 'curl -sf --max-time 10 \
-    -H "Authorization: Bearer YOUR_API_KEY" \
-    -H "Content-Type: application/json" \
-    -d "{\"model\": \"YOUR_MODEL_NAME\", \"messages\": [{\"role\": \"user\", \"content\": \"Say hello in one word.\"}], \"max_tokens\": 10}" \
-    "YOUR_MODEL_ENDPOINT/v1/chat/completions" && echo "" && echo "SUCCESS" || echo "FAILED"'
-```
-
-Replace `YOUR_API_KEY`, `YOUR_MODEL_NAME`, and `YOUR_MODEL_ENDPOINT` with your actual values.
+> **Using your own model instead of deploying one:** add `--set llm-service.enabled=false --set app.config.modelEndpoint=<your-endpoint>/v1` to the Helm args.
 
 ### Validating the deployment
 
-> **CONTRIBUTOR TODO: add validation steps**
->
-> Tell users how to verify the deployment was successful.
->
-> **Include:**
-> - Commands to check pod status
-> - How to access the application (routes, URLs)
-> - How to verify functionality (e.g., "run helm test")
-> - Expected output/behavior
->
-> **Example:**
->
-> 1. Check all pods are running:
->    ```bash
->    oc get pods -n ${PROJECT}
->    ```
->    
-> 2. Get the application URL:
->    ```bash
->    echo https://$(oc get route/my-app -n ${PROJECT} --template='{{.spec.host}}')
->    ```
->    
-> 3. Test the endpoint is responding:
->    ```bash
->    curl -s https://$(oc get route/my-app -n ${PROJECT} --template='{{.spec.host}}')/health
->    ```
->
-> If your quickstart uses a model, you can run the included Helm test:
-> ```bash
-> helm test my-quickstart --namespace ${PROJECT}
-> ```
->
-> If your quickstart does not use a model, remove the helm test step and add your own validation steps.
+1. Confirm the release and run the bundled smoke test:
+   ```bash
+   make verify-deploy NAMESPACE=custom-benchmark-eval
+   ```
+
+2. Open the UI:
+   ```bash
+   echo "https://$(oc get route custom-benchmark-eval -n custom-benchmark-eval --template='{{.spec.host}}')"
+   ```
+
+3. In the UI, author the shipped example benchmark (see [`examples/`](./examples/)), run it against the model, and confirm a row appears on the leaderboard.
 
 ### Delete
 
-> **CONTRIBUTOR TODO: verify deletion steps**
->
-> Provide clear instructions to cleanly remove the deployment.
->
-> **Include:**
-> - Command to uninstall via Helm
-> - Any manual cleanup needed (secrets, PVCs, etc.)
-> - How to verify complete removal
->
-> Users should be able to return their environment to pre-deployment state.
->
-> **Example:**
->
-> To completely remove the deployment:
->
-> 1. Uninstall the Helm release:
->    ```bash
->    helm uninstall my-quickstart --namespace ${PROJECT}
->    ```
->
-> 2. (Optional) Delete the project:
->    ```bash
->    oc delete project ${PROJECT}
->    ```
+```bash
+make undeploy NAMESPACE=custom-benchmark-eval
+```
+
+PersistentVolumeClaims created by the subcharts may need manual deletion if you want to reclaim storage.
 
 ## Repository structure
 
-> **CONTRIBUTOR TODO: update the file tree**
->
-> Show the organization of your repository so contributors understand where things are.
->
-> Update this to reflect your actual structure - add application code directories, additional config folders, etc.
->
-> Keep it concise - don't list every single file, just the important directories and key files.
-
 ```
 .
-├── chart/                    # Helm chart for deploying the quickstart
-│   ├── Chart.yaml            # Chart metadata
-│   ├── values.yaml           # Default configuration values (model info, resources, etc.)
-│   └── templates/            # Kubernetes resource templates
-│       ├── test-model-access.yaml  # Helm test for verifying model connectivity
-│       └── ...               # Add your templates here (deployments, services, etc.)
-├── docs/
-│   └── images/               # Architecture diagrams and screenshots
+├── packages/
+│   ├── api/                  # FastAPI backend (benchmarks, runs, leaderboard, eval runner)
+│   ├── ui/                   # React 19 + Vite frontend (authoring + leaderboard)
+│   └── db/                   # SQLAlchemy models + Alembic migrations
+├── chart/                    # Helm chart (app templates + ai-architecture-charts subcharts)
+│   ├── Chart.yaml
+│   ├── values.yaml
+│   └── templates/
+├── examples/                 # "Author your own benchmark" template (synthetic data)
+├── tests/                    # integration + e2e (Playwright) scaffolding
+├── compose.yml               # local dev stack (podman-compose)
+├── Makefile                  # dev / lint / test / deploy / verify-deploy targets
 └── README.md
 ```
 
-> **EXAMPLE:** If your quickstart includes application source code (e.g., a web UI, API server), add it as a sibling directory to chart/. For example:
-> ```
-> ├── my-app/                 # Application source code
-> │   ├── app.py
-> │   ├── Containerfile
-> │   └── requirements.txt
-> ```
-
 ## References
 
-> **CONTRIBUTOR TODO: add relevant links**
->
-> This section is RECOMMENDED but optional.
->
-> **Include links to:**
-> - Official documentation for technologies used
-> - Blog posts or articles about the use case
-> - Research papers or whitepapers
-> - Related quickstarts or examples
-> - Partner/vendor documentation
->
-> **Example:**
-> - [OpenShift AI Documentation](https://docs.redhat.com/en/openshift-ai)
-> - [LangChain Documentation](https://langchain.com/docs)
-> - [Blog: Building HIPAA-Compliant AI Applications](https://example.com/blog)
->
-> _Remove this section entirely if you have no references to add._
+- [Red Hat OpenShift AI documentation](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed)
+- [ai-architecture-charts](https://github.com/rh-ai-quickstart/ai-architecture-charts) (llm-service, pgvector, minio)
+- [vLLM](https://docs.vllm.ai/) · [KServe](https://kserve.github.io/website/)
+- [IBM Granite models](https://www.ibm.com/granite)
+- [lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness) · [LightEval](https://github.com/huggingface/lighteval)
+- Originating idea: [ai-quickstart-contrib#84](https://github.com/rh-ai-quickstart/ai-quickstart-contrib/issues/84)
 
 ## Technical details
 
-> **CONTRIBUTOR TODO: add technical deep dive**
->
-> This section is OPTIONAL.
->
-> **Use this for:**
-> - How the components work together technically
-> - Implementation details developers would want to know
-> - Model details (size, quantization, context window)
-> - API endpoints and integration points
-> - Performance characteristics
->
-> This is where technical depth goes - the earlier sections focus on the use case.
->
-> _Remove this section if not needed._
+- **Backend:** FastAPI (Python 3.12, Pydantic v2, async SQLAlchemy 2). Endpoints under `/api`: `GET/POST /benchmarks`, `POST /runs`, `GET /runs/{id}`, `GET /leaderboard`; health at `/healthz` and `/readyz`.
+- **Eval loop:** for each benchmark case the runner calls the model's OpenAI-compatible `/v1/chat/completions`, scores the output (`contains` or `exact`), and aggregates metrics. The runner is shared logic; on-cluster it runs inside a Kubernetes Job created by the API.
+- **Results contract (per run):** `{ model, benchmark, metrics: { accuracy, tokens, cost, time }, timestamp }`, persisted to PostgreSQL; raw per-case outputs go to MinIO.
+- **Model serving:** Granite 3.1 8B Instruct via vLLM on KServe (RawDeployment), one GPU; swap the model by editing `llm-service.models` in `values.yaml`.
+- **Security:** key-free in-cluster model path; DB/object-storage credentials are read from OpenShift Secrets via `secretKeyRef` (never committed); the API uses a namespaced, least-privilege ServiceAccount to manage eval Jobs.
+- **Database note:** the `pgvector` chart is used purely as the PostgreSQL provider; the vector extension is unused (no RAG).
 
 ## Tags
 
-> **CONTRIBUTOR TODO: add metadata and tags for publication**
->
-> Tags are REQUIRED for publication to redhat.com catalog.
->
-> **Fill in:**
-> - **Title:** (must match H1 heading, max 64 chars)
-> - **Description:** (must match short description, max 160 chars)
-> - **Industry:** ONE from the list in CONTRIBUTING.md (e.g., Healthcare, Retail, Financial Services)
-> - **Product:** Primary Red Hat product (e.g., OpenShift AI, OpenShift, RHEL)
-> - **Use case:** Optional descriptor (e.g., security, automation, productivity)
-> - **Partner:** Optional, list partners if applicable (e.g., NVIDIA, Intel)
->
-> **Example:**
->
-> **Title:** Protect patient data with LLM guardrails  
-> **Description:** Deploy HIPAA-compliant AI assistants for healthcare with built-in data protection and audit logging  
-> **Industry:** Healthcare provider  
-> **Product:** OpenShift AI  
-> **Use case:** Security, compliance  
-> **Partner:** N/A  
+**Title:** Evaluate AI models on benchmarks you define
+**Description:** Author custom evaluation benchmarks and run them against an open-weight model on OpenShift AI, with reproducible metrics on a leaderboard
+**Industry:** Public sector
+**Product:** OpenShift AI
+**Use case:** Model evaluation, benchmarking, MLOps
+**Partner:** N/A
