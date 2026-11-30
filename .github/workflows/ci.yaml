@@ -55,7 +55,7 @@ jobs:
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
           node-version: "20"
-          cache: pnpm
+          # TODO(rh-qs-implement): add `cache: pnpm` once pnpm-lock.yaml is committed
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile   # TODO(rh-qs-implement): switch to --frozen-lockfile once pnpm-lock.yaml is committed
       - name: Lint UI
@@ -83,7 +83,7 @@ jobs:
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
           node-version: "20"
-          cache: pnpm
+          # TODO(rh-qs-implement): add `cache: pnpm` once pnpm-lock.yaml is committed
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile   # TODO(rh-qs-implement): switch to --frozen-lockfile once pnpm-lock.yaml is committed
       - name: tsc (packages/ui)
@@ -115,7 +115,7 @@ jobs:
         uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # v4.1.0
         with:
           node-version: "20"
-          cache: pnpm
+          # TODO(rh-qs-implement): add `cache: pnpm` once pnpm-lock.yaml is committed
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile   # TODO(rh-qs-implement): switch to --frozen-lockfile once pnpm-lock.yaml is committed
       - name: Run UI unit tests
