@@ -1,4 +1,7 @@
-# FastAPI backend for the custom-benchmark-eval AI Quickstart.
+# FastAPI backend for custom-benchmark-eval.
+# Built from the REPO ROOT as context (it needs the uv workspace: the api
+# package depends on the db workspace member).
+#   podman build -f packages/api/Containerfile -t custom-benchmark-eval-api .
 FROM registry.access.redhat.com/ubi9/python-312
 
 # Install uv for dependency management.
@@ -6,17 +9,18 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
 WORKDIR /app
 
-# Copy project metadata and source, then install into a project venv.
-COPY pyproject.toml README.md ./
-COPY src ./src
+# Workspace root metadata + the two Python members (api depends on db).
+COPY pyproject.toml uv.lock ./
+COPY packages/api ./packages/api
+COPY packages/db ./packages/db
 
 ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
     PATH="/app/.venv/bin:${PATH}"
 
-RUN uv sync --no-dev --no-editable
+# Install the api package (and its workspace + third-party deps) from the lockfile.
+RUN uv sync --package custom-benchmark-eval-api --no-dev --no-editable --frozen
 
-# OpenShift runs containers with an arbitrary (non-root) UID that belongs to
-# group 0. Grant group 0 the access the random UID needs.
+# OpenShift runs containers with an arbitrary (non-root) UID in group 0.
 RUN chgrp -R 0 /app && chmod -R g=u /app
 
 USER 1001

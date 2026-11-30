@@ -1,8 +1,22 @@
 apiVersion: v2
 name: custom-benchmark-eval
-description: A Helm chart for deploying an AI quickstart on OpenShift AI
+description: Build your own benchmark to evaluate AI models on OpenShift AI
 type: application
 version: 0.1.0
-appVersion: "1.0.0"
+appVersion: "0.1.0"
 maintainers:
   - name: Hannah Smith
+
+dependencies:
+  - name: llm-service
+    version: 0.5.13
+    repository: https://rh-ai-quickstart.github.io/ai-architecture-charts
+    condition: llm-service.enabled
+  - name: pgvector
+    version: 0.5.9
+    repository: https://rh-ai-quickstart.github.io/ai-architecture-charts
+    condition: pgvector.enabled
+  - name: minio
+    version: 0.5.8
+    repository: https://rh-ai-quickstart.github.io/ai-architecture-charts
+    condition: minio.enabled

@@ -1,0 +1,104 @@
+spec_version: 1
+quickstart_name: "Evaluate AI Models on Benchmarks You Define"
+slug: custom-benchmark-eval
+skill: rh-qs-deploy
+created_at: "2026-11-30T23:08:00Z"
+
+helm:
+  chart_path: chart
+  dependencies:
+    - name: llm-service
+      chart: ai-architecture-charts/llm-service
+      version: "0.5.13"
+      values_file: chart/values.yaml
+    - name: pgvector
+      chart: ai-architecture-charts/pgvector
+      version: "0.5.9"
+      values_file: chart/values.yaml
+    - name: minio
+      chart: ai-architecture-charts/minio
+      version: "0.5.8"
+      values_file: chart/values.yaml
+  validation:
+    helm_lint: pass
+    helm_template: pass
+
+compose:
+  file: compose.yml
+  services:
+    - name: api
+      build_context: .
+      ports: ["8000:8000"]
+    - name: ui
+      build_context: packages/ui
+      ports: ["5173:8080"]
+    - name: db
+      image: "pgvector/pgvector:pg16"
+      ports: ["5432:5432"]
+    - name: minio
+      image: "quay.io/minio/minio:latest"
+      ports: ["9000:9000", "9001:9001"]
+
+containerfiles:
+  - package: api
+    path: packages/api/Containerfile
+    base_image: "registry.access.redhat.com/ubi9/python-312"
+    stages: [runtime]
+  - package: ui
+    path: packages/ui/Containerfile
+    base_image: "registry.access.redhat.com/ubi9/nginx-124"
+    stages: [build, runtime]
+
+routes:
+  - name: ui
+    path: /
+    service: ui
+    port: 8080
+    tls: edge
+
+env_vars:
+  - name: MODEL_ENDPOINT
+    source: helm_values
+    secret: false
+  - name: MODEL_NAME
+    source: helm_values
+    secret: false
+  - name: AUTO_CREATE_TABLES
+    source: helm_values
+    secret: false
+  - name: S3_BUCKET
+    source: helm_values
+    secret: false
+  - name: JOB_NAMESPACE
+    source: helm_values
+    secret: false
+  - name: JOB_IMAGE
+    source: helm_values
+    secret: false
+  - name: DATABASE_URL
+    source: kubernetes_secret
+    secret: true
+  - name: S3_ENDPOINT
+    source: kubernetes_secret
+    secret: true
+  - name: S3_ACCESS_KEY
+    source: kubernetes_secret
+    secret: true
+  - name: S3_SECRET_KEY
+    source: kubernetes_secret
+    secret: true
+
+# Notes for the live deploy (rh-qs-debug-and-deploy / rh-qs-verify-deploy):
+# - MODEL_ENDPOINT points at the llm-service predictor Service for the enabled
+#   Granite model; confirm the exact predictor Service name on-cluster.
+# - Subchart demo credentials in values.yaml must be overridden with a values
+#   overlay or a pre-created OpenShift Secret before any shared/prod use.
+# - GPU required for llm-service (nvidia.com/gpu); sized for OCP + a few GPUs.
+
+dependencies:
+  - spec: implementation-manifest.yaml
+    fields_used: [packages, test_coverage]
+    content_hash: "sha256:ea9d4677ebdcaedb8eabb1ed18a09d7241aa49c05bae1230b9642badc97729e7"
+  - spec: architecture-spec.yaml
+    fields_used: [components, technology_stack]
+    content_hash: "sha256:1e4cca9dd6d53a9afb1befc73be788316cb8f5c167c16a77274c451a41aa7f25"

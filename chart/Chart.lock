@@ -1,0 +1,12 @@
+dependencies:
+- name: llm-service
+  repository: https://rh-ai-quickstart.github.io/ai-architecture-charts
+  version: 0.5.13
+- name: pgvector
+  repository: https://rh-ai-quickstart.github.io/ai-architecture-charts
+  version: 0.5.9
+- name: minio
+  repository: https://rh-ai-quickstart.github.io/ai-architecture-charts
+  version: 0.5.8
+digest: sha256:d791614dcab770057f7e20fba0de86059340710ffb5e2fa086a977a9d804d2e6
+generated: "2026-11-30T18:08:08.508511-05:00"

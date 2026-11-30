@@ -1,0 +1,21 @@
+{{- if .Values.app.route.enabled }}
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "cbe.labels" . | nindent 4 }}
+spec:
+  {{- if .Values.app.route.host }}
+  host: {{ .Values.app.route.host | quote }}
+  {{- end }}
+  to:
+    kind: Service
+    name: ui
+    weight: 100
+  port:
+    targetPort: {{ .Values.app.ui.port }}
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+{{- end }}

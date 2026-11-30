@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+  labels:
+    {{- include "cbe.labels" . | nindent 4 }}
+data:
+  MODEL_ENDPOINT: {{ .Values.app.config.modelEndpoint | quote }}
+  MODEL_NAME: {{ .Values.app.config.modelName | quote }}
+  AUTO_CREATE_TABLES: {{ .Values.app.config.autoCreateTables | quote }}
+  S3_BUCKET: {{ .Values.app.config.s3Bucket | quote }}
+  JOB_NAMESPACE: {{ .Release.Namespace | quote }}
+  JOB_IMAGE: {{ .Values.app.config.jobImage | default .Values.app.api.image | quote }}

@@ -46,8 +46,8 @@ services:
 
   ui:
     build:
-      context: .
-      dockerfile: packages/ui/Containerfile
+      context: ./packages/ui
+      dockerfile: Containerfile
     depends_on:
       - api
     ports:
