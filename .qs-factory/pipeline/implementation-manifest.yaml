@@ -1,0 +1,133 @@
+spec_version: 1
+quickstart_name: "Evaluate AI Models on Benchmarks You Define"
+slug: custom-benchmark-eval
+skill: rh-qs-implement
+created_at: "2026-11-30T22:50:49Z"
+
+packages:
+  api:
+    endpoints:
+      - method: GET
+        path: /healthz
+        description: "Liveness probe"
+        request_schema: null
+        response_schema: null
+      - method: GET
+        path: /readyz
+        description: "Readiness probe"
+        request_schema: null
+        response_schema: null
+      - method: GET
+        path: /api/benchmarks
+        description: "List authored benchmark definitions"
+        request_schema: null
+        response_schema: "list[BenchmarkDefinition]"
+      - method: POST
+        path: /api/benchmarks
+        description: "Create a benchmark definition"
+        request_schema: BenchmarkDefinition
+        response_schema: BenchmarkDefinition
+      - method: POST
+        path: /api/runs
+        description: "Run a benchmark against a model inline and record metrics"
+        request_schema: EvalRunRequest
+        response_schema: EvalRunStatus
+      - method: GET
+        path: /api/runs/{run_id}
+        description: "Get status and metrics of a run"
+        request_schema: null
+        response_schema: EvalRunStatus
+      - method: GET
+        path: /api/leaderboard
+        description: "List leaderboard entries, highest accuracy first"
+        request_schema: null
+        response_schema: "list[LeaderboardEntry]"
+
+    services:
+      - name: model_client
+        file: packages/api/src/custom_benchmark_eval_api/model_client.py
+        description: "OpenAI-compatible chat-completions client (key-free) for the model under test"
+      - name: eval_runner
+        file: packages/api/src/custom_benchmark_eval_api/eval_runner.py
+        description: "Core evaluation loop: runs benchmark cases, scores, aggregates the metrics results contract"
+      - name: results_store
+        file: packages/api/src/custom_benchmark_eval_api/results_store.py
+        description: "Best-effort upload of raw run outputs to S3-compatible object storage"
+      - name: k8s_jobs
+        file: packages/api/src/custom_benchmark_eval_api/k8s_jobs.py
+        description: "On-cluster eval-Job creation (stub; wired in rh-qs-deploy)"
+
+    db_models:
+      - name: Benchmark
+        file: packages/db/src/custom_benchmark_eval_db/models.py
+        table: benchmarks
+        fields: [id, name, description, definition, created_at]
+      - name: EvalRun
+        file: packages/db/src/custom_benchmark_eval_db/models.py
+        table: eval_runs
+        fields: [id, benchmark_id, model_name, status, created_at]
+      - name: LeaderboardEntry
+        file: packages/db/src/custom_benchmark_eval_db/models.py
+        table: leaderboard_entries
+        fields: [id, run_id, model_name, benchmark_name, accuracy, tokens, cost_usd, duration_seconds, created_at]
+
+    env_vars:
+      - name: MODEL_ENDPOINT
+        description: "OpenAI-compatible model-under-test base URL (in-cluster vLLM; key-free)"
+        example: "http://custom-benchmark-eval-llm:8000/v1"
+      - name: DATABASE_URL
+        description: "PostgreSQL connection string (pgvector chart provides Postgres)"
+        example: "postgresql://user:pass@pgvector:5432/benchmarks"
+      - name: S3_ENDPOINT
+        description: "S3-compatible object storage endpoint (MinIO)"
+        example: "http://minio:9000"
+      - name: S3_BUCKET
+        description: "Bucket for raw eval outputs"
+        example: "custom-benchmark-eval"
+      - name: S3_ACCESS_KEY
+        description: "Object storage access key (OpenShift Secret on-cluster)"
+        example: ""
+      - name: S3_SECRET_KEY
+        description: "Object storage secret key (OpenShift Secret on-cluster)"
+        example: ""
+      - name: JOB_NAMESPACE
+        description: "Namespace for on-cluster eval Jobs"
+        example: "custom-benchmark-eval"
+      - name: JOB_IMAGE
+        description: "Container image used by on-cluster eval Jobs"
+        example: "quay.io/rh-ai-quickstart/custom-benchmark-eval-api:latest"
+      - name: AUTO_CREATE_TABLES
+        description: "Create tables on startup (dev convenience; teams may use Alembic instead)"
+        example: "true"
+
+  ui:
+    routes:
+      - path: /
+        component: App
+        description: "Nav between the benchmark authoring form and the leaderboard"
+      - path: "(section) author"
+        component: BenchmarkAuthor
+        description: "Author a custom benchmark and run it against a model"
+      - path: "(section) leaderboard"
+        component: Leaderboard
+        description: "View run metrics ranked by accuracy"
+    env_vars:
+      - name: VITE_API_BASE_URL
+        description: "Backend API base URL (defaults to /api via the proxy)"
+        example: "/api"
+
+test_coverage:
+  total_tests: 7
+  by_package:
+    api: 7
+    ui: 1
+  test_command: "make test"
+  test_result: pass
+
+dependencies:
+  - spec: scaffold-manifest.yaml
+    fields_used: [packages, repo]
+    content_hash: "sha256:94d2a4d49a118dd642eab6da55462fc0b06f9455b472daa8610ab7385d344278"
+  - spec: architecture-spec.yaml
+    fields_used: [components, technology_stack]
+    content_hash: "sha256:1e4cca9dd6d53a9afb1befc73be788316cb8f5c167c16a77274c451a41aa7f25"
