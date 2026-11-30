@@ -1,0 +1,32 @@
+[project]
+name = "custom-benchmark-eval"
+version = "0.1.0"
+description = "Build your own benchmark to evaluate AI models on OpenShift AI"
+requires-python = ">=3.12"
+
+[tool.uv.workspace]
+members = ["packages/api", "packages/db"]
+
+# Shared dev tooling installed into the workspace venv by `uv sync`, so
+# `uv run pytest` / `uv run mypy` work from the repo root.
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "pytest-asyncio>=0.24",
+  "mypy>=1.13",
+]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+exclude = ["(^|/)(tests|alembic)/"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101"]

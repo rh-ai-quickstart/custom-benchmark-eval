@@ -1,0 +1,34 @@
+# Pre-commit hooks. Install with: pre-commit install
+# gitleaks uses language: system (installed via brew), per project convention.
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks
+        description: Detect hardcoded secrets
+        entry: gitleaks protect --staged --redact --config .gitleaks.toml
+        language: system
+        pass_filenames: false
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: local
+    hooks:
+      - id: eslint
+        name: eslint (ui)
+        entry: pnpm -C packages/ui lint
+        language: system
+        files: ^packages/ui/.*\.(ts|tsx)$
+        pass_filenames: false
+
+      - id: tsc
+        name: tsc type-check (ui)
+        entry: pnpm -C packages/ui exec tsc -b --noEmit
+        language: system
+        files: ^packages/ui/.*\.(ts|tsx)$
+        pass_filenames: false
