@@ -1,0 +1,50 @@
+# ── Secrets / credentials (never commit) ──────────────────
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*_rsa
+*_rsa.pub
+credentials.json
+secrets.yaml
+secrets.yml
+kubeconfig
+.kube/
+
+# ── Python ────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# ── Node / frontend ───────────────────────────────────────
+node_modules/
+.pnpm-store/
+.turbo/
+*.tsbuildinfo
+coverage/
+.vite/
+
+# ── Helm ──────────────────────────────────────────────────
+chart/charts/
+chart/*.tgz
+chart/**/*.tgz
+
+# ── OS / editor ───────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+*.bak
