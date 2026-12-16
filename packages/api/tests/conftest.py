@@ -51,3 +51,40 @@ async def client(engine: AsyncEngine) -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as test_client:
         yield test_client
+
+
+@pytest_asyncio.fixture
+async def session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
+    """Session factory bound to the test engine (for raw fixture inserts)."""
+    return async_sessionmaker(engine, expire_on_commit=False)
+
+
+@pytest_asyncio.fixture
+async def make_api_client(engine: AsyncEngine) -> AsyncIterator[object]:
+    """Factory to build an API client that uses a specific model client.
+
+    Lets lifecycle tests inject deterministic model behaviour (e.g. a response
+    missing token usage) without touching the shared ``client`` fixture.
+    """
+    created: list[AsyncClient] = []
+
+    async def _make(model_client: ModelClient) -> AsyncClient:
+        factory = async_sessionmaker(engine, expire_on_commit=False)
+
+        async def _get_session() -> AsyncIterator[AsyncSession]:
+            async with factory() as session:
+                yield session
+
+        app = create_app()
+        app.dependency_overrides[get_session] = _get_session
+        app.dependency_overrides[get_model_client] = lambda: model_client
+        transport = ASGITransport(app=app)
+        test_client = AsyncClient(transport=transport, base_url="http://test")
+        await test_client.__aenter__()
+        created.append(test_client)
+        return test_client
+
+    yield _make
+
+    for test_client in created:
+        await test_client.__aexit__(None, None, None)

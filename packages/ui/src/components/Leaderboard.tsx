@@ -38,8 +38,8 @@ export default function Leaderboard() {
                 <td>{entry.model_name}</td>
                 <td>{entry.benchmark_name}</td>
                 <td>{entry.metrics.accuracy}</td>
-                <td>{entry.metrics.tokens}</td>
-                <td>{entry.metrics.cost}</td>
+                <td>{entry.metrics.tokens ?? 'N/A'}</td>
+                <td>{entry.metrics.cost ?? 'N/A'}</td>
                 <td>{entry.metrics.time}</td>
                 <td>{entry.timestamp}</td>
               </tr>

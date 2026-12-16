@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from custom_benchmark_eval_db.models import Base
 from custom_benchmark_eval_db.session import engine
+from custom_benchmark_eval_db.upgrade import ensure_metrics_schema_compatible
 from fastapi import FastAPI
 
 from custom_benchmark_eval_api.config import get_settings
@@ -13,10 +14,18 @@ from custom_benchmark_eval_api.routers import benchmarks, leaderboard, runs
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Optionally create tables on startup (convenient for local dev)."""
+    """Initialise tables (local dev) and verify the schema before serving.
+
+    Existing installations may carry a pre-PR2 schema in which
+    ``leaderboard_entries.tokens``/``cost_usd`` are NOT NULL. Starting anyway
+    would let a valid answer with unavailable usage fail at INSERT time (bare
+    500, run record lost). Fail fast with an actionable message instead; the
+    supported repair path is ``python -m custom_benchmark_eval_db.upgrade``.
+    """
     if get_settings().AUTO_CREATE_TABLES:
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+    await ensure_metrics_schema_compatible(engine)
     yield
 
 

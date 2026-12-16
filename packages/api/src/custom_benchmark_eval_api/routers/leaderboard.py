@@ -1,5 +1,6 @@
 """Leaderboard endpoints."""
 
+from custom_benchmark_eval_db.models import EvalRun
 from custom_benchmark_eval_db.models import LeaderboardEntry as LeaderboardRow
 from fastapi import APIRouter
 from sqlalchemy import select
@@ -14,7 +15,9 @@ router = APIRouter(prefix="/leaderboard", tags=["leaderboard"])
 async def list_leaderboard(session: SessionDep) -> list[LeaderboardEntry]:
     """List leaderboard entries, highest accuracy first."""
     result = await session.execute(
-        select(LeaderboardRow).order_by(
+        select(LeaderboardRow, EvalRun.benchmark_id)
+        .join(EvalRun, LeaderboardRow.run_id == EvalRun.id)
+        .order_by(
             LeaderboardRow.accuracy.desc(),
             LeaderboardRow.created_at.desc(),
         )
@@ -22,6 +25,7 @@ async def list_leaderboard(session: SessionDep) -> list[LeaderboardEntry]:
     return [
         LeaderboardEntry(
             model_name=row.model_name,
+            benchmark_id=benchmark_id,
             benchmark_name=row.benchmark_name,
             metrics=Metrics(
                 accuracy=row.accuracy,
@@ -31,5 +35,5 @@ async def list_leaderboard(session: SessionDep) -> list[LeaderboardEntry]:
             ),
             timestamp=row.created_at,
         )
-        for row in result.scalars()
+        for row, benchmark_id in result.all()
     ]

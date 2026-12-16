@@ -12,13 +12,17 @@ export type RunStatus = 'pending' | 'running' | 'succeeded' | 'failed';
 
 export interface Metrics {
   accuracy: number;
-  tokens: number;
-  cost: number;
+  // null means "unavailable" (usage not reported) — never the same as 0.
+  tokens: number | null;
+  cost: number | null;
   time: number;
 }
 
 export interface EvalRunStatus {
   run_id: string;
+  // Immutable benchmark identity (database primary key), absent/null when
+  // reported by older backends. Narrow before comparing.
+  benchmark_id?: number | null;
   benchmark_name: string;
   model_name: string;
   status: RunStatus;

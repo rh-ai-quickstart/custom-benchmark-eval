@@ -30,9 +30,9 @@ function MetricsTable({ metrics }: { metrics: Metrics }) {
       <dt>Accuracy</dt>
       <dd>{metrics.accuracy}</dd>
       <dt>Tokens</dt>
-      <dd>{metrics.tokens}</dd>
+      <dd>{metrics.tokens ?? 'N/A'}</dd>
       <dt>Cost</dt>
-      <dd>{metrics.cost}</dd>
+      <dd>{metrics.cost ?? 'N/A'}</dd>
       <dt>Time</dt>
       <dd>{metrics.time}</dd>
     </dl>

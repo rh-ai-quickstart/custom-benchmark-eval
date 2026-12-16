@@ -54,8 +54,10 @@ class LeaderboardEntry(Base):
     model_name: Mapped[str] = mapped_column(index=True)
     benchmark_name: Mapped[str] = mapped_column(index=True)
     accuracy: Mapped[float]
-    tokens: Mapped[int]
-    cost_usd: Mapped[float]
+    # Tokens/cost are nullable to represent *unavailable* usage. Null is a
+    # deliberate "unknown" and must never be read back as a genuine zero.
+    tokens: Mapped[int | None] = mapped_column(default=None)
+    cost_usd: Mapped[float | None] = mapped_column(default=None)
     duration_seconds: Mapped[float]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

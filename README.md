@@ -14,6 +14,7 @@ Author your own evaluation benchmarks and run them against an open-weight model 
 - [Deploy](#deploy)
   - [Prerequisites](#prerequisites)
   - [Installation](#installation)
+  - [Database initialization and upgrades](#database-initialization-and-upgrades)
   - [Validating the deployment](#validating-the-deployment)
   - [Delete](#delete)
 - [Repository structure](#repository-structure)
@@ -114,6 +115,32 @@ Before deploying, ensure you have:
    where `prod-values.yaml` sets `pgvector.secret.password`, `minio.secret.user`, and `minio.secret.password` (or pre-create those Secrets).
 
 > **Using your own model instead of deploying one:** add `--set llm-service.enabled=false --set app.config.modelEndpoint=<your-endpoint>/v1` to the Helm args.
+
+### Database initialization and upgrades
+
+Fresh installs create their schema automatically (the chart sets `app.config.autoCreateTables: "true"`,
+so the API runs `create_all` on startup).
+
+**Existing installations do not have an `alembic_version` table**, so they must be upgraded once,
+explicitly, with the supported entry point (safe to re-run, never destructive):
+
+```bash
+make db-upgrade          # or: db-upgrade / uv run python -m custom_benchmark_eval_db.upgrade
+```
+
+It detects empty databases, Alembic-managed databases, unversioned legacy databases matching the
+historical schema (verifying tables, columns, types, NOT NULL constraints, keys and the unique index
+before stamping), and unversioned current-schema databases. Anything unrecognized stops with an
+actionable diagnostic — it never blindly stamps, drops tables, or deletes customer data. See
+[`packages/db/README.md`](./packages/db/README.md) for the full state table and for running Alembic
+directly. The API also fails fast at startup if the schema cannot honour the nullable-metrics
+contract instead of serving runs that would fail at insert time.
+
+After upgrading, restart the API (`make deploy NAMESPACE=custom-benchmark-eval`) and validate:
+
+```bash
+make verify-deploy NAMESPACE=custom-benchmark-eval
+```
 
 ### Validating the deployment
 
