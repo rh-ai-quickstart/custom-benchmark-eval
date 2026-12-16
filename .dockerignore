@@ -7,11 +7,13 @@
 node_modules
 **/__pycache__
 **/*.pyc
-.pytest_cache
-.ruff_cache
-.mypy_cache
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
 **/dist
 **/build
 .turbo
 **/.turbo
 **/*.tsbuildinfo
+**/.env
+**/.env.*
