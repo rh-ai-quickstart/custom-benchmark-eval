@@ -4,24 +4,34 @@
 #   podman build -f packages/api/Containerfile -t custom-benchmark-eval-api .
 FROM registry.access.redhat.com/ubi9/python-312
 
+# Build as root: the UBI9 Python image defaults to UID 1001, but the build
+# workdir and copied files are root-owned, so creating the venv under /app
+# would fail with permission errors. Root is used only during the build; the
+# image still runs as non-root (USER 1001) at runtime.
+USER 0
+
 # Install uv for dependency management.
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /usr/local/bin/uv
 
 WORKDIR /app
 
 # Workspace root metadata + the two Python members (api depends on db).
-COPY pyproject.toml uv.lock ./
-COPY packages/api ./packages/api
-COPY packages/db ./packages/db
+COPY --chown=1001:0 pyproject.toml uv.lock ./
+COPY --chown=1001:0 packages/api ./packages/api
+COPY --chown=1001:0 packages/db ./packages/db
 
 ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
-    PATH="/app/.venv/bin:${PATH}"
+    PATH="/app/.venv/bin:${PATH}" \
+    UV_PYTHON_DOWNLOADS=never
 
-# Install the api package (and its workspace + third-party deps) from the lockfile.
-RUN uv sync --package custom-benchmark-eval-api --no-dev --no-editable --frozen
+# Install from the lockfile and fail if uv.lock is stale relative to the
+# workspace manifests (`--locked` asserts the lock would not change).
+RUN uv sync --package custom-benchmark-eval-api --no-dev --no-editable --locked
 
 # OpenShift runs containers with an arbitrary (non-root) UID in group 0.
-RUN chgrp -R 0 /app && chmod -R g=u /app
+# Group 0 gets the owner's permissions; world-write (e.g. uv's .venv/.lock)
+# is removed.
+RUN chgrp -R 0 /app && chmod -R g=u /app && chmod -R o-w /app
 
 USER 1001
 

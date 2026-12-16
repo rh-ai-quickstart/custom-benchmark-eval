@@ -1,7 +1,8 @@
 """Helpers for launching eval runs as Kubernetes Jobs.
 
-These helpers use the official Kubernetes client with in-cluster config. Bodies
-are intentionally left as stubs for the scaffold.
+These helpers use the official Kubernetes client with in-cluster config. They are
+not called by the API yet: evaluation currently runs inline (see ``routers/runs.py``),
+and the bodies are intentionally left as stubs for the documented follow-up.
 """
 
 from custom_benchmark_eval_api.config import Settings

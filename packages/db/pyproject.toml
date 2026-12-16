@@ -10,6 +10,9 @@ dependencies = [
     "asyncpg",
 ]
 
+[project.scripts]
+db-upgrade = "custom_benchmark_eval_db.upgrade:main"
+
 [dependency-groups]
 dev = [
     "pytest",

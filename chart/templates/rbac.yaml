@@ -1,5 +1,11 @@
-# Least-privilege RBAC: the API creates one Kubernetes Job per eval run in its
-# own namespace. No cluster-scoped permissions.
+# Least-privilege RBAC for the planned "one Kubernetes Job per eval run" design.
+# No cluster-scoped permissions.
+#
+# NOT USED YET: evaluations currently run inline inside the API pod, and
+# packages/api/src/custom_benchmark_eval_api/k8s_jobs.py raises
+# NotImplementedError. These namespaced rules are kept for the documented
+# follow-up so the chart does not have to grow a new RBAC surface later; the API
+# service account does not need them to work today.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

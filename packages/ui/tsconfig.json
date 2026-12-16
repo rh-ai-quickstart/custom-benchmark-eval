@@ -11,6 +11,9 @@
     "isolatedModules": true,
     "moduleDetection": "force",
     "noEmit": true,
+    // The example benchmarks in examples/*.json are imported directly so the
+    // UI, the API contract test and the docs share one copy of the data.
+    "resolveJsonModule": true,
     "jsx": "react-jsx",
 
     "strict": true,

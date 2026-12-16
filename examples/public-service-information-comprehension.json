@@ -1,0 +1,30 @@
+{
+  "name": "Public service information comprehension",
+  "description": "Answers questions about short fictional public notices. Demonstrates contains scoring, which accepts extra wording — and can also accept an answer that merely contains the expected phrase.",
+  "definition": {
+    "cases": [
+      {
+        "prompt": "Demo notice: 'Routine records requests are answered within 5 working days.' Question: How long does a routine records request take? Answer in a short sentence.",
+        "expected": "5 working days"
+      },
+      {
+        "prompt": "Demo notice: 'Permit applications may be submitted online or at the service counter.' Question: Where can a permit application be submitted? Answer in a short sentence.",
+        "expected": "online or at the service counter"
+      },
+      {
+        "prompt": "Demo notice: 'Benefit reviews take place every 12 months.' Question: How often do benefit reviews take place? Answer in a short sentence.",
+        "expected": "every 12 months"
+      },
+      {
+        "prompt": "Demo notice: 'Appeals must be filed within 30 days of the decision.' Question: When must an appeal be filed? Answer in a short sentence.",
+        "expected": "within 30 days"
+      },
+      {
+        "prompt": "Demo notice: 'The service counter is closed on public holidays.' Question: When is the service counter closed? Answer in a short sentence.",
+        "expected": "public holidays"
+      }
+    ],
+    "scoring": "contains",
+    "cost_per_1k_tokens": 0.5
+  }
+}

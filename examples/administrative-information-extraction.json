@@ -1,0 +1,30 @@
+{
+  "name": "Administrative information extraction",
+  "description": "Pulls one detail out of a short fictional message: a reference number, a date, a fee, an email address, a name. Demonstrates contains scoring for extraction tasks, where the expected value appears inside a longer answer.",
+  "definition": {
+    "cases": [
+      {
+        "prompt": "Extract the reference number from this message: 'Your application, reference DEMO-2024-0042, has been received.' Answer with the reference number only.",
+        "expected": "DEMO-2024-0042"
+      },
+      {
+        "prompt": "Extract the appointment date from this message: 'Your appointment is on 14 March 2025 at 10:00.' Answer with the date only.",
+        "expected": "14 March 2025"
+      },
+      {
+        "prompt": "Extract the fee from this message: 'The replacement fee is 25.00 USD.' Answer with the amount only.",
+        "expected": "25.00"
+      },
+      {
+        "prompt": "Extract the contact email from this message: 'Questions? Write to demo.office@example.gov.' Answer with the email address only.",
+        "expected": "demo.office@example.gov"
+      },
+      {
+        "prompt": "Extract the case worker from this message: 'Your case worker is Alex Demo.' Answer with the name only.",
+        "expected": "Alex Demo"
+      }
+    ],
+    "scoring": "contains",
+    "cost_per_1k_tokens": 0.5
+  }
+}

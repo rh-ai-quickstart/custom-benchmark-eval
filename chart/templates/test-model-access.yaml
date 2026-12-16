@@ -2,17 +2,20 @@
 # It runs as a Helm test (helm test <release>) AND can be used standalone
 # before deploying the full chart.
 #
+# It reads the same values the API uses (app.config.modelEndpoint and
+# app.config.modelName), so the test exercises the endpoint the application will
+# actually call. modelEndpoint is expected to include the OpenAI-compatible
+# version prefix (e.g. http://host:8080/v1).
+#
 # Standalone usage (before helm install):
 #   oc run test-model-access --rm -it --restart=Never \
 #     --image=registry.access.redhat.com/ubi9/ubi-minimal:latest \
 #     -- /bin/sh -c 'curl -sf --max-time 10 \
-#       -H "Authorization: Bearer YOUR_API_KEY" \
 #       -H "Content-Type: application/json" \
 #       -d "{\"model\": \"YOUR_MODEL_NAME\", \"messages\": [{\"role\": \"user\", \"content\": \"Say hello in one word.\"}], \"max_tokens\": 10}" \
-#       "YOUR_MODEL_ENDPOINT/v1/chat/completions" && echo "" && echo "SUCCESS" || echo "FAILED"'
+#       "YOUR_MODEL_ENDPOINT/chat/completions" && echo "" && echo "SUCCESS" || echo "FAILED"'
 #
-{{- if .Values.model }}
-{{- if and .Values.model.name .Values.model.endpoint }}
+{{- if and .Values.app.config.modelEndpoint .Values.app.config.modelName }}
 apiVersion: v1
 kind: Pod
 metadata:
@@ -22,6 +25,7 @@ metadata:
     app.kubernetes.io/managed-by: {{ .Release.Service }}
   annotations:
     "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation
 spec:
   restartPolicy: Never
   containers:
@@ -32,14 +36,13 @@ spec:
         - -c
         - |
           echo "Testing model endpoint connectivity..."
-          echo "Model: {{ .Values.model.name }}"
-          echo "Endpoint: {{ .Values.model.endpoint }}"
+          echo "Model: {{ .Values.app.config.modelName }}"
+          echo "Endpoint: {{ .Values.app.config.modelEndpoint }}"
 
           curl -sf --max-time 10 \
-            -H "Authorization: Bearer {{ .Values.model.api_key }}" \
             -H "Content-Type: application/json" \
-            -d '{"model": "{{ .Values.model.name }}", "messages": [{"role": "user", "content": "Say hello in one word."}], "max_tokens": 10}' \
-            "{{ .Values.model.endpoint }}/v1/chat/completions"
+            -d '{"model": "{{ .Values.app.config.modelName }}", "messages": [{"role": "user", "content": "Say hello in one word."}], "max_tokens": 10}' \
+            "{{ .Values.app.config.modelEndpoint }}/chat/completions"
 
           if [ $? -eq 0 ]; then
             echo ""
@@ -48,5 +51,4 @@ spec:
             echo "FAILED: Could not reach model endpoint."
             exit 1
           fi
-{{- end }}
 {{- end }}

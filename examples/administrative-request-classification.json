@@ -1,0 +1,30 @@
+{
+  "name": "Administrative request classification",
+  "description": "Sorts a short resident request into the right intake queue. Demonstrates exact-match scoring: the answer must be one of the allowed labels, so any extra words are marked wrong.",
+  "definition": {
+    "cases": [
+      {
+        "prompt": "A resident writes: 'I want to renew my food-handler permit before it expires.' Which intake queue is this? Answer with exactly one label: benefits, licences, permits, records, other.",
+        "expected": "permits"
+      },
+      {
+        "prompt": "A resident writes: 'I need a copy of the property record for 12 Example Street.' Which intake queue is this? Answer with exactly one label: benefits, licences, permits, records, other.",
+        "expected": "records"
+      },
+      {
+        "prompt": "A resident writes: 'My benefit payment did not arrive this month.' Which intake queue is this? Answer with exactly one label: benefits, licences, permits, records, other.",
+        "expected": "benefits"
+      },
+      {
+        "prompt": "A resident writes: 'How do I apply for a dog licence?' Which intake queue is this? Answer with exactly one label: benefits, licences, permits, records, other.",
+        "expected": "licences"
+      },
+      {
+        "prompt": "A resident writes: 'I would like to comment on the draft park plan.' Which intake queue is this? Answer with exactly one label: benefits, licences, permits, records, other.",
+        "expected": "other"
+      }
+    ],
+    "scoring": "exact",
+    "cost_per_1k_tokens": 0.5
+  }
+}
