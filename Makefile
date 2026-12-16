@@ -5,14 +5,17 @@ CHART_DIR    ?= chart
 RELEASE_NAME ?= custom-benchmark-eval
 NAMESPACE    ?= custom-benchmark-eval
 
-.PHONY: setup dev lint test test-integration test-e2e deploy undeploy verify-deploy helm-lint helm-template
+.PHONY: setup dev lint test test-integration test-e2e deploy undeploy verify-deploy helm-lint helm-template db-upgrade
 
 setup:                      ## Install JS and Python dependencies
-	pnpm install
-	uv sync --all-packages
+	pnpm install --frozen-lockfile
+	uv sync --all-packages --locked
 
 dev:                        ## Run the local stack (podman-compose)
 	podman-compose -f compose.yml up --build
+
+db-upgrade:                 ## Initialise or upgrade the application database (works on existing installs)
+	uv run python -m custom_benchmark_eval_db.upgrade
 
 lint:                       ## Lint Python (ruff) and TypeScript (eslint)
 	uvx ruff check .

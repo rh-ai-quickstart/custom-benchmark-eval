@@ -8,12 +8,16 @@ export default function App() {
   const [view, setView] = useState<View>('author');
 
   return (
-    <main style={{ maxWidth: 960, margin: '0 auto', padding: '1rem' }}>
-      <header>
+    <main className="app">
+      <header className="app-header">
         <h1>Custom Benchmark Eval</h1>
-        <nav style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+        <p className="app-tagline">
+          Create a benchmark, evaluate a model, and compare results in plain language.
+        </p>
+        <nav className="app-nav" aria-label="Main">
           <button
             type="button"
+            className="nav-button"
             aria-pressed={view === 'author'}
             onClick={() => setView('author')}
           >
@@ -21,6 +25,7 @@ export default function App() {
           </button>
           <button
             type="button"
+            className="nav-button"
             aria-pressed={view === 'leaderboard'}
             onClick={() => setView('leaderboard')}
           >
